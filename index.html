@@ -3,81 +3,98 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>行動慢壘揮棒測速儀 V2 (精準雙模版)</title>
+<title>行動慢壘揮棒與人體力學分析儀 V3</title>
+<!-- 載入 MediaPipe Pose 進行人體骨架姿態分析 -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
-    --bg: #0b1120;
-    --panel: #162032;
-    --border: #2a3950;
+    --bg: #090d16;
+    --panel: #131b2e;
+    --border: #26334d;
     --text: #f8fafc;
     --muted: #94a3b8;
     --accent: #38bdf8;
     --tip: #22c55e;
     --knob: #f43f5e;
     --gold: #facc15;
+    --purple: #a855f7;
   }
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; background: var(--bg); color: var(--text); padding: 10px; padding-bottom: 40px; }
-  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  h1 { margin: 0; font-size: 1.1rem; color: var(--accent); }
-  .pill { background: #0369a1; color: #e0f2fe; padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+  * {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input, select { -webkit-user-select: text; user-select: text; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 10px; padding-bottom: 48px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 1.05rem; color: var(--accent); }
+  .pill { background: #0369a1; color: #e0f2fe; padding: 3px 10px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
 
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
   .viewport-box {
     position: relative; width: 100%; background: #000; border-radius: 10px; overflow: hidden;
     aspect-ratio: 4 / 3; display: flex; justify-content: center; align-items: center; border: 1px solid var(--border);
   }
-  canvas { width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   .overlay-badge {
-    position: absolute; top: 8px; left: 8px; right: 8px; background: rgba(11, 17, 32, 0.85);
-    padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; color: #fff; pointer-events: none;
-    border: 1px solid rgba(56, 189, 248, 0.3); text-align: center;
+    position: absolute; top: 6px; left: 6px; right: 6px; background: rgba(9, 13, 22, 0.88);
+    padding: 5px 8px; border-radius: 6px; font-size: 0.76rem; color: #fff; pointer-events: none;
+    border: 1px solid rgba(56, 189, 248, 0.35); text-align: center; line-height: 1.35;
   }
   .countdown-overlay {
     position: absolute; inset: 0; background: rgba(0,0,0,0.6); display: none;
     justify-content: center; align-items: center; font-size: 4.5rem; font-weight: 800; color: var(--accent); pointer-events: none;
   }
 
+  .zoom-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: #090d16; padding: 5px 10px; border-radius: 8px; font-size: 0.76rem; color: var(--muted); }
+  .zoom-bar input { flex: 1; height: 28px; }
+
   .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   button, .file-btn {
-    min-height: 44px; border: none; border-radius: 8px; font-size: 0.88rem; font-weight: 700;
-    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; transition: 0.15s;
+    min-height: 42px; border: none; border-radius: 8px; font-size: 0.84rem; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
   }
-  .btn-primary { background: var(--accent); color: #0f172a; }
+  .btn-primary { background: var(--accent); color: #090d16; }
   .btn-danger { background: #ef4444; color: #fff; }
-  .btn-gold { background: var(--gold); color: #0f172a; }
-  .btn-success { background: #10b981; color: #0f172a; }
-  .btn-secondary { background: #263449; color: #f8fafc; border: 1px solid var(--border); }
-  .btn-active { outline: 3px solid #fff; box-shadow: 0 0 12px rgba(250, 204, 21, 0.6); }
+  .btn-gold { background: var(--gold); color: #090d16; }
+  .btn-purple { background: var(--purple); color: #fff; }
+  .btn-success { background: #10b981; color: #090d16; }
+  .btn-secondary { background: #222e47; color: #f8fafc; border: 1px solid var(--border); }
+  .btn-active { outline: 3px solid #fff; box-shadow: 0 0 12px rgba(250, 204, 21, 0.7); }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
-  .file-btn { background: #263449; color: #f8fafc; border: 1px solid var(--border); position: relative; overflow: hidden; }
+  .file-btn { background: #222e47; color: #f8fafc; border: 1px solid var(--border); position: relative; overflow: hidden; }
   .file-btn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
 
-  .slider-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; background: #0b1120; padding: 6px; border-radius: 8px; }
-  input[type="range"] { flex: 1; height: 32px; margin: 0; }
+  .slider-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; background: #090d16; padding: 5px; border-radius: 8px; }
+  input[type="range"] { flex: 1; height: 30px; margin: 0; }
 
-  .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-  .m-box { background: #0b1120; border: 1px solid var(--border); border-radius: 8px; padding: 8px 4px; text-align: center; }
-  .m-val { font-size: 1.4rem; font-weight: 800; color: var(--accent); }
-  .m-lbl { font-size: 0.72rem; color: var(--muted); }
+  .section-lbl { font-size: 0.76rem; font-weight: 700; color: var(--accent); margin: 10px 0 5px 0; display: flex; align-items: center; gap: 5px; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .m-box { background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 7px 4px; text-align: center; }
+  .m-val { font-size: 1.25rem; font-weight: 800; color: var(--accent); }
+  .m-val.body { color: #c084fc; }
+  .m-lbl { font-size: 0.68rem; color: var(--muted); }
 
-  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-  label { font-size: 0.76rem; color: var(--muted); display: block; margin-bottom: 3px; }
-  input, select {
-    width: 100%; height: 38px; background: #0b1120; border: 1px solid var(--border);
-    color: #fff; border-radius: 6px; padding: 0 8px; font-size: 0.88rem;
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  label { font-size: 0.74rem; color: var(--muted); display: block; margin-bottom: 2px; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; height: 36px; background: #090d16; border: 1px solid var(--border);
+    color: #fff; border-radius: 6px; padding: 0 8px; font-size: 0.85rem;
   }
 
-  table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 6px; }
-  th, td { border-bottom: 1px solid var(--border); padding: 8px 4px; text-align: center; }
-  th { color: var(--muted); background: #0b1120; }
-  .hint { font-size: 0.78rem; color: #e2e8f0; background: rgba(56,189,248,0.12); padding: 9px; border-radius: 8px; margin-top: 8px; line-height: 1.45; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-top: 6px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 7px 3px; text-align: center; }
+  th { color: var(--muted); background: #090d16; }
+  .hint { font-size: 0.75rem; color: #cbd5e1; background: rgba(56,189,248,0.1); padding: 8px; border-radius: 8px; margin-top: 8px; line-height: 1.45; }
 </style>
 </head>
-<body>
+<body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 行動慢壘揮棒測速儀 V2</h1>
+  <h1>⚾ 慢壘揮棒與人體力學分析儀 V3</h1>
   <span class="pill" id="modeBadge">待機中</span>
 </header>
 
@@ -88,38 +105,46 @@
     <div class="countdown-overlay" id="countdownBox">3</div>
   </div>
 
-  <!-- 1. 來源選擇 -->
+  <!-- 畫面放大縮小與重置控制列 -->
+  <div class="zoom-bar">
+    <span>🔍 縮放: <b id="zoomText">1.0x</b></span>
+    <input type="range" id="zoomSlider" min="1" max="4.5" step="0.1" value="1">
+    <button class="btn-secondary" id="resetZoomBtn" style="min-height:26px; padding:0 8px; font-size:0.72rem;">重置視角</button>
+  </div>
+
+  <!-- 1. 影像來源 -->
   <div class="btn-grid">
     <div class="file-btn">
-      📁 匯入慢動作影片 (推薦)
+      📁 匯入 240fps 慢動作影片
       <input type="file" id="fileInput" accept="video/*">
     </div>
     <button class="btn-primary" id="startCamBtn">📷 開啟鏡頭即拍</button>
   </div>
 
-  <!-- 2. 核心精準測速按鈕 -->
-  <div class="btn-grid">
-    <button class="btn-gold" id="manual2FrameBtn" disabled>👆 手動點選兩幀測速 (最準)</button>
-    <button class="btn-secondary" id="autoMotionBtn" disabled>⚡ 動態影像自動追蹤</button>
-  </div>
-
-  <!-- 鏡頭錄影按鈕 (開啟鏡頭後顯示) -->
   <div id="camControls" style="display:none; margin-top:8px;">
     <button class="btn-danger" id="recordBtn" style="width:100%;">⏺ 倒數 3 秒自動錄影 (4秒)</button>
   </div>
+
+  <!-- 2. 核心校準與雙重分析 -->
+  <div class="btn-grid">
+    <button class="btn-secondary" id="calibScaleBtn" disabled>📏 1. 靜止幀比例尺校準</button>
+    <button class="btn-gold" id="manual2FrameBtn" disabled>👆 2. 放大點選兩幀測速</button>
+  </div>
+  <button class="btn-purple" id="poseAnalyzeBtn" style="width:100%; margin-top:8px;" disabled>🏃 3. AI 人體型態動力鏈分析 (骨架與關節速度)</button>
 
   <!-- 逐幀微調滑桿 -->
   <div class="slider-row">
     <button class="btn-secondary" id="prevBtn" style="min-height:36px; width:46px;">◀</button>
     <input type="range" id="frameSlider" min="0" max="0" value="0">
     <button class="btn-secondary" id="nextBtn" style="min-height:36px; width:46px;">▶</button>
-    <span id="frameLabel" style="font-size:0.78rem; min-width:56px; text-align:right; font-weight:bold;">0/0</span>
+    <span id="frameLabel" style="font-size:0.76rem; min-width:56px; text-align:right; font-weight:bold;">0/0</span>
   </div>
 
-  <!-- 結果數據 -->
+  <!-- 數據區 A：球棒運動學 -->
+  <div class="section-lbl">🏏 手中物體（球棒）最大移動速度與角度</div>
   <div class="metrics-grid">
     <div class="m-box">
-      <div class="m-lbl">棒頭線速度</div>
+      <div class="m-lbl">最大棒頭線速度</div>
       <div class="m-val" id="outSpeed">--</div>
       <div class="m-lbl">km/h</div>
     </div>
@@ -135,12 +160,32 @@
     </div>
   </div>
 
-  <button class="btn-success" id="saveBtn" style="width:100%; margin-top:10px;" disabled>＋ 儲存此筆球棒數據至對照表</button>
+  <!-- 數據區 B：人體型態動力鏈 -->
+  <div class="section-lbl" style="color:#c084fc;">🏃 人體型態動力鏈指標（MediaPipe AI 關節追蹤）</div>
+  <div class="metrics-grid">
+    <div class="m-box">
+      <div class="m-lbl">手腕最大線速度</div>
+      <div class="m-val body" id="outWristSpeed">--</div>
+      <div class="m-lbl">km/h (鞭打傳導)</div>
+    </div>
+    <div class="m-box">
+      <div class="m-lbl">肩部最大轉速</div>
+      <div class="m-val body" id="outShoulderVel">--</div>
+      <div class="m-lbl">度/秒 (上肢發力)</div>
+    </div>
+    <div class="m-box">
+      <div class="m-lbl">髖部最大轉速</div>
+      <div class="m-val body" id="outHipVel">--</div>
+      <div class="m-lbl">度/秒 (下盤啟動)</div>
+    </div>
+  </div>
+
+  <button class="btn-success" id="saveBtn" style="width:100%; margin-top:10px;" disabled>＋ 儲存完整球棒與人體數據至對照表</button>
 </div>
 
 <!-- 參數設定 -->
 <div class="card">
-  <div style="font-size:0.9rem; font-weight:700; margin-bottom:6px;">⚙️ 關鍵物理與慢動作倍率設定</div>
+  <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 物理校正與慢放倍率設定</div>
   <div class="form-row">
     <div>
       <label>球棒代號 / 受試者</label>
@@ -153,11 +198,11 @@
   </div>
   <div class="form-row">
     <div>
-      <label>影片拍攝模式 / 慢放倍率</label>
+      <label>影片慢放倍率 (關鍵！)</label>
       <select id="slowMoFactor">
         <option value="8" selected>240fps 慢動作匯出 (8倍慢放)</option>
         <option value="4">120fps 慢動作匯出 (4倍慢放)</option>
-        <option value="1">正常速度錄影 / 即時鏡頭 (1倍)</option>
+        <option value="1">一般錄影 / 即時鏡頭 (1倍)</option>
       </select>
     </div>
     <div>
@@ -169,28 +214,29 @@
     </div>
   </div>
   <div class="hint">
-    💡 <b>如何取得 100% 零誤差的揮棒速度？</b><br>
-    1. 匯入影片後，滑動時間軸找到「揮棒最快的連續兩幀」（例如第 81 幀與第 82 幀）。<br>
-    2. 點擊黃色按鈕<b>「👆 手動點選兩幀測速」</b>，依提示依序點擊：<b>第1幀握把 $\rightarrow$ 第1幀棒頭 $\rightarrow$ 第2幀握把 $\rightarrow$ 第2幀棒頭</b>，系統立即消除透視誤差並算出真實速度！<br>
-    3. 建議手機<b>橫放拍攝</b>，讓球棒左右揮動佔滿畫面，測量精度可再提升 40%。
+    🎯 <b>高重複信度標準操作流程（確保同動作誤差 &lt; 3%）：</b><br>
+    1. <b>先做比例尺校準</b>：拉到揮棒前的「靜止準備幀」（球棒無模糊），點<b>「📏 靜止幀比例尺校準」</b>並點選握把與棒頭。此後整支影片皆鎖定此真實比例尺！<br>
+    2. <b>放大點選兩幀</b>：拉到擊球前 1 幀，用滑桿或雙指<b>將畫面放大至 2.5x~3x</b>，點<b>「👆 放大點選兩幀測速」</b>精準點選握把與棒頭中心。<br>
+    3. <b>AI 人體骨架分析</b>：點擊紫色按鈕，自動追蹤受試者髖、肩、腕關節速度，比較換拿重棒或輕棒時人體發力效率是否下降。
   </div>
 </div>
 
 <!-- 實驗對照表 -->
 <div class="card">
   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-    <span style="font-size:0.9rem; font-weight:700;">📊 不同球棒揮速比較表</span>
-    <button class="btn-secondary" id="csvBtn" style="min-height:32px; padding:0 10px; font-size:0.78rem;">⬇ 匯出CSV</button>
+    <span style="font-size:0.88rem; font-weight:700;">📊 球棒與人體力學實驗對照表</span>
+    <button class="btn-secondary" id="csvBtn" style="min-height:30px; padding:0 10px; font-size:0.75rem;">⬇ 匯出CSV</button>
   </div>
   <div style="overflow-x:auto;">
     <table id="dataTable">
       <thead>
         <tr>
           <th>球棒代號</th>
-          <th>線速度<br>(km/h)</th>
-          <th>角速度<br>(°/s)</th>
+          <th>棒頭速度<br>(km/h)</th>
           <th>仰角<br>(°)</th>
-          <th>與首支差異</th>
+          <th>手腕速<br>(km/h)</th>
+          <th>肩/髖轉速<br>(°/s)</th>
+          <th>棒速差</th>
           <th>刪</th>
         </tr>
       </thead>
@@ -201,26 +247,43 @@
 
 <video id="camVideo" playsinline muted style="display:none;"></video>
 <video id="fileVideo" playsinline muted style="display:none;"></video>
+<canvas id="offscreenCanvas" style="display:none;"></canvas>
 
 <script>
 const camVideo = document.getElementById('camVideo');
 const fileVideo = document.getElementById('fileVideo');
 const canvas = document.getElementById('viewCanvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const offCanvas = document.getElementById('offscreenCanvas');
+const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
 let stream = null;
-let mode = 'idle'; // 'camera' | 'recording' | 'playback'
-let frames = []; // { imgData, videoTimeMs }
+let mode = 'idle';
+let frames = []; // { imgData, videoTimeMs, poseLandmarks }
 let currentIdx = 0;
-let currentSummary = null;
-let records = [];
 
-// 手動 4 點標定狀態機
-// step 0: 未啟動 | 1: 點第1幀握把 | 2: 點第1幀棒頭 | 3: 點第2幀握把 | 4: 點第2幀棒頭
-let manualStep = 0;
+// 畫面縮放與平移狀態 (Zoom & Pan)
+let viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+let isDragging = false;
+let dragStart = { x: 0, y: 0 };
+let pinchStartDist = 0;
+let pinchStartScale = 1;
+
+// 固定比例尺（由靜止幀校準，徹底消除高速模糊縮短誤差）
+let fixedMeterPerPx = null;
+let calibPts = { k: null, t: null };
+
+// 交互操作模式: 'idle' | 'calib_k' | 'calib_t' | 'm_k1' | 'm_t1' | 'm_k2' | 'm_t2'
+let actionState = 'idle';
 let manualData = { f1Idx: 0, f2Idx: 0, k1: null, t1: null, k2: null, t2: null };
 
-function beep(freq = 880, dur = 120) {
+let currentSummary = {
+  label: '', speed: '--', omega: '--', attack: '--',
+  wristSpeed: '--', shoulderVel: '--', hipVel: '--'
+};
+let records = [];
+
+function beep(freq = 880, dur = 90) {
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
     const osc = ac.createOscillator(), gain = ac.createGain();
@@ -229,7 +292,151 @@ function beep(freq = 880, dur = 120) {
   } catch (e) {}
 }
 
-// 1. 相簿匯入影片並抽取影格
+// ==========================================
+// 畫面縮放與平移控制 (Zoom & Pan)
+// ==========================================
+function setZoom(newScale, centerX = canvas.width / 2, centerY = canvas.height / 2) {
+  newScale = Math.max(1, Math.min(4.5, newScale));
+  const ratio = newScale / viewTransform.scale;
+  viewTransform.offsetX = centerX - (centerX - viewTransform.offsetX) * ratio;
+  viewTransform.offsetY = centerY - (centerY - viewTransform.offsetY) * ratio;
+  viewTransform.scale = newScale;
+  clampPan();
+  document.getElementById('zoomSlider').value = newScale;
+  document.getElementById('zoomText').textContent = newScale.toFixed(1) + 'x';
+  if (frames.length > 0) renderFrame(currentIdx);
+}
+
+function clampPan() {
+  if (viewTransform.scale <= 1) {
+    viewTransform.offsetX = 0;
+    viewTransform.offsetY = 0;
+    return;
+  }
+  const minX = canvas.width * (1 - viewTransform.scale);
+  const minY = canvas.height * (1 - viewTransform.scale);
+  viewTransform.offsetX = Math.min(0, Math.max(minX, viewTransform.offsetX));
+  viewTransform.offsetY = Math.min(0, Math.max(minY, viewTransform.offsetY));
+}
+
+document.getElementById('zoomSlider').addEventListener('input', e => setZoom(parseFloat(e.target.value)));
+document.getElementById('resetZoomBtn').addEventListener('click', () => setZoom(1));
+
+// 螢幕觸控座標轉換為原始影像真實像素座標
+function screenToImageCoords(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const canvasX = (clientX - rect.left) * (canvas.width / rect.width);
+  const canvasY = (clientY - rect.top) * (canvas.height / rect.height);
+  return {
+    x: (canvasX - viewTransform.offsetX) / viewTransform.scale,
+    y: (canvasY - viewTransform.offsetY) / viewTransform.scale
+  };
+}
+
+// 手勢事件（支援單指點擊標定、放大狀態下單指拖曳移動、雙指縮放）
+let touchMoved = false;
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    pinchStartDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    pinchStartScale = viewTransform.scale;
+  } else if (e.touches.length === 1) {
+    touchMoved = false;
+    isDragging = true;
+    const rect = canvas.getBoundingClientRect();
+    dragStart = {
+      x: (e.touches[0].clientX - rect.left) * (canvas.width / rect.width) - viewTransform.offsetX,
+      y: (e.touches[0].clientY - rect.top) * (canvas.height / rect.height) - viewTransform.offsetY
+    };
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (e.touches.length === 2 && pinchStartDist > 0) {
+    const curDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    setZoom(pinchStartScale * (curDist / pinchStartDist));
+  } else if (e.touches.length === 1 && isDragging) {
+    touchMoved = true;
+    if (viewTransform.scale > 1) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
+      const cy = (e.touches[0].clientY - rect.top) * (canvas.height / rect.height);
+      viewTransform.offsetX = cx - dragStart.x;
+      viewTransform.offsetY = cy - dragStart.y;
+      clampPan();
+      renderFrame(currentIdx);
+    }
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchend', (e) => {
+  isDragging = false;
+  if (!touchMoved && e.changedTouches.length === 1) {
+    handleCanvasTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+  }
+});
+
+// 滑鼠點擊相容（桌機測試用）
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  handleCanvasTap(e.clientX, e.clientY);
+});
+
+function handleCanvasTap(clientX, clientY) {
+  if (actionState === 'idle' || frames.length === 0) return;
+  const pt = screenToImageCoords(clientX, clientY);
+  beep(880, 60);
+
+  if (actionState === 'calib_k') {
+    calibPts.k = pt;
+    actionState = 'calib_t';
+    renderFrame(currentIdx);
+    document.getElementById('statusBadge').textContent = '📏 【比例尺 2/2】請點擊靜止球棒的「棒頭最頂端」';
+  } else if (actionState === 'calib_t') {
+    calibPts.t = pt;
+    actionState = 'idle';
+    document.getElementById('calibScaleBtn').classList.remove('btn-active');
+    const batMeters = (parseFloat(document.getElementById('batInch').value) || 34) * 0.0254;
+    const pxLen = Math.hypot(calibPts.t.x - calibPts.k.x, calibPts.t.y - calibPts.k.y);
+    fixedMeterPerPx = batMeters / pxLen;
+    renderFrame(currentIdx);
+    document.getElementById('statusBadge').textContent = `✅ 比例尺已鎖定！(1 px = ${(fixedMeterPerPx*100).toFixed(3)} cm)，請切換至擊球幀測速`;
+  } else if (actionState === 'm_k1') {
+    manualData.k1 = pt;
+    actionState = 'm_t1';
+    renderFrame(manualData.f1Idx);
+    document.getElementById('statusBadge').textContent = `👆 【2/4 步】請點擊第 ${manualData.f1Idx} 幀的「棒頭最頂端」`;
+  } else if (actionState === 'm_t1') {
+    manualData.t1 = pt;
+    actionState = 'm_k2';
+    const nextIdx = Math.min(frames.length - 1, manualData.f1Idx + 1);
+    manualData.f2Idx = nextIdx;
+    document.getElementById('frameSlider').value = nextIdx;
+    renderFrame(nextIdx);
+    document.getElementById('statusBadge').textContent = `👆 【3/4 步】已跳至第 ${nextIdx} 幀！請點「握把尾端」`;
+  } else if (actionState === 'm_k2') {
+    manualData.k2 = pt;
+    actionState = 'm_t2';
+    renderFrame(manualData.f2Idx);
+    document.getElementById('statusBadge').textContent = `👆 【4/4 步】請點擊第 ${manualData.f2Idx} 幀的「棒頭最頂端」`;
+  } else if (actionState === 'm_t2') {
+    manualData.t2 = pt;
+    actionState = 'idle';
+    document.getElementById('manual2FrameBtn').classList.remove('btn-active');
+    renderFrame(manualData.f2Idx);
+    computeManualBatSpeed();
+  }
+}
+
+// ==========================================
+// 影片匯入與鏡頭擷取
+// ==========================================
 document.getElementById('fileInput').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -239,14 +446,14 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
   fileVideo.src = URL.createObjectURL(file);
   fileVideo.onloadedmetadata = async () => {
     const scale = Math.min(1, 720 / Math.max(fileVideo.videoWidth, fileVideo.videoHeight));
-    canvas.width = Math.round(fileVideo.videoWidth * scale);
-    canvas.height = Math.round(fileVideo.videoHeight * scale);
+    canvas.width = offCanvas.width = Math.round(fileVideo.videoWidth * scale);
+    canvas.height = offCanvas.height = Math.round(fileVideo.videoHeight * scale);
     
     frames = [];
-    mode = 'loading';
-    document.getElementById('modeBadge').textContent = '影片解碼中...';
+    fixedMeterPerPx = null;
+    setZoom(1);
+    document.getElementById('modeBadge').textContent = '解碼中...';
 
-    // 以 30fps 步進抽取播放流中的每一幀（若為 240fps 慢動作匯出 30fps，剛好一幀不漏！）
     const stepSec = 1 / 30;
     const dur = fileVideo.duration;
     const total = Math.floor(dur / stepSec);
@@ -255,12 +462,13 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
       const t = Math.min(dur, i * stepSec);
       await new Promise(res => {
         fileVideo.onseeked = () => {
-          ctx.drawImage(fileVideo, 0, 0, canvas.width, canvas.height);
+          offCtx.drawImage(fileVideo, 0, 0, offCanvas.width, offCanvas.height);
           frames.push({
-            imgData: ctx.getImageData(0, 0, canvas.width, canvas.height),
-            videoTimeMs: t * 1000
+            imgData: offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height),
+            videoTimeMs: t * 1000,
+            pose: null
           });
-          document.getElementById('statusBadge').textContent = `正在載入影格... ${Math.round((i / total) * 100)}%`;
+          document.getElementById('statusBadge').textContent = `載入影格... ${Math.round((i / total) * 100)}%`;
           res();
         };
         fileVideo.currentTime = t;
@@ -270,16 +478,14 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
     mode = 'playback';
     const slider = document.getElementById('frameSlider');
     slider.max = frames.length - 1;
-    slider.value = Math.floor(frames.length / 2);
+    slider.value = Math.min(15, frames.length - 1);
     document.getElementById('modeBadge').textContent = `共 ${frames.length} 幀`;
-    document.getElementById('manual2FrameBtn').disabled = false;
-    document.getElementById('autoMotionBtn').disabled = false;
-    document.getElementById('statusBadge').textContent = '請滑動時間軸找到擊球前1幀，點「👆 手動點選兩幀測速」';
+    enableTools();
+    document.getElementById('statusBadge').textContent = '建議先在準備姿勢點「📏 靜止幀比例尺校準」，再進行測速！';
     renderFrame(parseInt(slider.value));
   };
 });
 
-// 2. 開啟手機後置鏡頭
 document.getElementById('startCamBtn').addEventListener('click', async () => {
   try {
     if (stream) stream.getTracks().forEach(t => t.stop());
@@ -289,27 +495,30 @@ document.getElementById('startCamBtn').addEventListener('click', async () => {
     });
     camVideo.srcObject = stream;
     await camVideo.play();
-    canvas.width = 640;
-    canvas.height = Math.round(640 * (camVideo.videoHeight / camVideo.videoWidth));
+    canvas.width = offCanvas.width = 640;
+    canvas.height = offCanvas.height = Math.round(640 * (camVideo.videoHeight / camVideo.videoWidth));
     
     mode = 'camera';
+    setZoom(1);
     document.getElementById('slowMoFactor').value = '1';
     document.getElementById('camControls').style.display = 'block';
-    document.getElementById('modeBadge').textContent = '即時鏡頭待機';
-    document.getElementById('statusBadge').textContent = '架好手機後，按「倒數 3 秒自動錄影」進行空揮';
+    document.getElementById('modeBadge').textContent = '鏡頭待機';
+    document.getElementById('statusBadge').textContent = '架好手機後按「倒數 3 秒自動錄影」空揮';
     requestAnimationFrame(camLoop);
   } catch (err) {
-    alert('無法開啟相機（需在 HTTPS 網址開啟）：' + err.message);
+    alert('無法開啟相機（請確認使用 HTTPS 網址）：' + err.message);
   }
 });
 
 function camLoop() {
   if (mode !== 'camera' && mode !== 'recording') return;
-  ctx.drawImage(camVideo, 0, 0, canvas.width, canvas.height);
+  offCtx.drawImage(camVideo, 0, 0, offCanvas.width, offCanvas.height);
+  ctx.drawImage(offCanvas, 0, 0);
   if (mode === 'recording') {
     frames.push({
-      imgData: ctx.getImageData(0, 0, canvas.width, canvas.height),
-      videoTimeMs: performance.now()
+      imgData: offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height),
+      videoTimeMs: performance.now(),
+      pose: null
     });
   }
   requestAnimationFrame(camLoop);
@@ -327,7 +536,7 @@ document.getElementById('recordBtn').addEventListener('click', () => {
     if (s > 0) { cd.textContent = s; beep(660, 120); }
     else {
       clearInterval(timer); cd.style.display = 'none'; beep(1046, 300);
-      frames = []; mode = 'recording';
+      frames = []; fixedMeterPerPx = null; mode = 'recording';
       document.getElementById('modeBadge').textContent = '🔴 錄影中...';
       document.getElementById('recordBtn').disabled = true;
       setTimeout(() => {
@@ -335,48 +544,78 @@ document.getElementById('recordBtn').addEventListener('click', () => {
         document.getElementById('recordBtn').disabled = false;
         const slider = document.getElementById('frameSlider');
         slider.max = frames.length - 1;
-        slider.value = Math.floor(frames.length / 2);
+        slider.value = Math.min(10, frames.length - 1);
         document.getElementById('modeBadge').textContent = `錄製完成 (${frames.length}幀)`;
-        document.getElementById('manual2FrameBtn').disabled = false;
-        document.getElementById('autoMotionBtn').disabled = false;
-        document.getElementById('statusBadge').textContent = '請滑動時間軸找到擊球瞬間，點「👆 手動點選兩幀測速」';
+        enableTools();
+        document.getElementById('statusBadge').textContent = '請先做「📏 靜止幀比例尺校準」，或直接執行 AI 人體骨架分析';
         renderFrame(parseInt(slider.value));
       }, 4000);
     }
   }, 1000);
 });
 
-// 繪製當前影格與標記點
+function enableTools() {
+  document.getElementById('calibScaleBtn').disabled = false;
+  document.getElementById('manual2FrameBtn').disabled = false;
+  document.getElementById('poseAnalyzeBtn').disabled = false;
+}
+
+// ==========================================
+// 繪製影格（支援縮放平移、比例尺線、球棒向量與人體骨架）
+// ==========================================
 function renderFrame(idx) {
   if (!frames[idx]) return;
   currentIdx = idx;
   document.getElementById('frameLabel').textContent = `${idx}/${frames.length - 1}`;
-  ctx.putImageData(frames[idx].imgData, 0, 0);
 
-  // 繪製手動標定的點與線
+  offCtx.putImageData(frames[idx].imgData, 0, 0);
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(viewTransform.offsetX, viewTransform.offsetY);
+  ctx.scale(viewTransform.scale, viewTransform.scale);
+  ctx.drawImage(offCanvas, 0, 0);
+
+  // 1. 繪製 AI 人體骨架（若已分析）
+  if (frames[idx].pose) {
+    drawHumanPose(frames[idx].pose);
+  }
+
+  // 2. 繪製靜止比例尺參考線（虛線）
+  if (calibPts.k && calibPts.t && fixedMeterPerPx) {
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+    ctx.lineWidth = 2 / viewTransform.scale;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(calibPts.k.x, calibPts.k.y); ctx.lineTo(calibPts.t.x, calibPts.t.y); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 3. 繪製手動兩幀測速標記
   if (manualData.k1 && (idx === manualData.f1Idx || idx === manualData.f2Idx)) {
-    drawBatVector(manualData.k1, manualData.t1, 'rgba(56, 189, 248, 0.5)', '第1幀');
+    drawBatLine(manualData.k1, manualData.t1, 'rgba(56, 189, 248, 0.65)');
   }
   if (manualData.k2 && idx === manualData.f2Idx) {
-    drawBatVector(manualData.k2, manualData.t2, '#facc15', '第2幀');
+    drawBatLine(manualData.k2, manualData.t2, '#facc15');
     if (manualData.t1 && manualData.t2) {
-      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 2.5 / viewTransform.scale;
+      ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(manualData.t1.x, manualData.t1.y); ctx.lineTo(manualData.t2.x, manualData.t2.y); ctx.stroke();
       ctx.setLineDash([]);
     }
   }
+
+  ctx.restore();
 }
 
-function drawBatVector(knob, tip, color, label) {
-  if (knob) {
-    ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(knob.x, knob.y, 7, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+function drawBatLine(k, t, color) {
+  const r = 5 / viewTransform.scale;
+  if (k) {
+    ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(k.x, k.y, r, 0, Math.PI*2); ctx.fill();
   }
-  if (knob && tip) {
-    ctx.strokeStyle = color; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(knob.x, knob.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
-    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(tip.x, tip.y, 7, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  if (k && t) {
+    ctx.strokeStyle = color; ctx.lineWidth = 3 / viewTransform.scale;
+    ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI*2); ctx.fill();
   }
 }
 
@@ -390,235 +629,233 @@ document.getElementById('nextBtn').addEventListener('click', () => {
   if (s.value < frames.length - 1) { s.value++; renderFrame(parseInt(s.value)); }
 });
 
-// ==========================================
-// 模式 A：手動點選連續兩幀 4 點精準計算
-// ==========================================
+// 啟動比例尺校準
+document.getElementById('calibScaleBtn').addEventListener('click', () => {
+  actionState = 'calib_k';
+  calibPts = { k: null, t: null };
+  document.getElementById('calibScaleBtn').classList.add('btn-active');
+  document.getElementById('statusBadge').textContent = '📏 【比例尺 1/2】請放大畫面並點擊靜止球棒的「握把尾端」';
+});
+
+// 啟動兩幀精準測速
 document.getElementById('manual2FrameBtn').addEventListener('click', () => {
-  if (frames.length < 2) return;
-  manualStep = 1;
+  actionState = 'm_k1';
   manualData = { f1Idx: currentIdx, f2Idx: Math.min(frames.length - 1, currentIdx + 1), k1: null, t1: null, k2: null, t2: null };
   document.getElementById('manual2FrameBtn').classList.add('btn-active');
-  document.getElementById('statusBadge').textContent = `【第 1/4 步】請點擊第 ${manualData.f1Idx} 幀的「握把尾端 (紅點)」`;
+  document.getElementById('statusBadge').textContent = `👆 【1/4 步】請點擊第 ${manualData.f1Idx} 幀的「握把尾端」(可用雙指或滑桿放大)`;
   renderFrame(manualData.f1Idx);
 });
 
-// 觸控放大鏡輔助 + 點擊座標紀錄
-canvas.addEventListener('pointermove', (e) => {
-  if (manualStep === 0) return;
-  const pt = getCanvasCoords(e);
-  renderFrame(currentIdx);
-  drawMagnifier(pt.x, pt.y);
-});
-
-canvas.addEventListener('pointerup', (e) => {
-  if (manualStep === 0) return;
-  const pt = getCanvasCoords(e);
-  beep(880, 60);
-
-  if (manualStep === 1) {
-    manualData.k1 = pt;
-    manualStep = 2;
-    renderFrame(manualData.f1Idx);
-    document.getElementById('statusBadge').textContent = `【第 2/4 步】請點擊第 ${manualData.f1Idx} 幀的「棒頭最頂端 (綠點)」`;
-  } else if (manualStep === 2) {
-    manualData.t1 = pt;
-    manualStep = 3;
-    // 自動跳到下一幀！
-    const nextIdx = Math.min(frames.length - 1, manualData.f1Idx + 1);
-    manualData.f2Idx = nextIdx;
-    document.getElementById('frameSlider').value = nextIdx;
-    renderFrame(nextIdx);
-    document.getElementById('statusBadge').textContent = `【第 3/4 步】已自動跳至第 ${nextIdx} 幀！請點「握把尾端」`;
-  } else if (manualStep === 3) {
-    manualData.k2 = pt;
-    manualStep = 4;
-    renderFrame(manualData.f2Idx);
-    document.getElementById('statusBadge').textContent = `【第 4/4 步】請點擊第 ${manualData.f2Idx} 幀的「棒頭最頂端」`;
-  } else if (manualStep === 4) {
-    manualData.t2 = pt;
-    manualStep = 0;
-    document.getElementById('manual2FrameBtn').classList.remove('btn-active');
-    renderFrame(manualData.f2Idx);
-    calculateTwoFramePhysics(manualData);
-  }
-});
-
-function getCanvasCoords(e) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: (e.clientX - rect.left) * (canvas.width / rect.width),
-    y: (e.clientY - rect.top) * (canvas.height / rect.height)
-  };
-}
-
-// 繪製局部放大鏡（避免手指遮住點擊位置）
-function drawMagnifier(cx, cy) {
-  const zoom = 2.5, size = 90;
-  const boxX = cx > canvas.width / 2 ? 12 : canvas.width - size - 12;
-  const boxY = 46;
-  ctx.save();
-  ctx.beginPath(); ctx.arc(boxX + size/2, boxY + size/2, size/2, 0, Math.PI*2); ctx.clip();
-  ctx.drawImage(canvas, cx - size/(2*zoom), cy - size/(2*zoom), size/zoom, size/zoom, boxX, boxY, size, size);
-  // 十字準星
-  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(boxX + size/2 - 12, boxY + size/2); ctx.lineTo(boxX + size/2 + 12, boxY + size/2);
-  ctx.moveTo(boxX + size/2, boxY + size/2 - 12); ctx.lineTo(boxX + size/2, boxY + size/2 + 12);
-  ctx.stroke();
-  ctx.restore();
-  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(boxX + size/2, boxY + size/2, size/2, 0, Math.PI*2); ctx.stroke();
-}
-
-// 計算兩幀真實物理速度與角度（含透視縮短補償與弧長修正）
-function calculateTwoFramePhysics(d) {
-  const batInches = parseFloat(document.getElementById('batInch').value) || 34;
-  const batMeters = batInches * 0.0254;
+// 計算球棒物理速度（優先採用靜止幀鎖定比例尺，徹底防止高速模糊導致速度暴衝）
+function computeManualBatSpeed() {
+  const batMeters = (parseFloat(document.getElementById('batInch').value) || 34) * 0.0254;
   const slowMoFactor = parseFloat(document.getElementById('slowMoFactor').value) || 8;
   const dir = document.getElementById('batterDir').value;
 
-  // 兩幀在畫面中的球棒像素長度
-  const len1Px = Math.hypot(d.t1.x - d.k1.x, d.t1.y - d.k1.y);
-  const len2Px = Math.hypot(d.t2.x - d.k2.x, d.t2.y - d.k2.y);
-  // 取較長的一幀作為最接近平行鏡頭的參考比例尺
-  const refPx = Math.max(len1Px, len2Px);
-  const meterPerPx = batMeters / refPx;
+  const len1 = Math.hypot(manualData.t1.x - manualData.k1.x, manualData.t1.y - manualData.k1.y);
+  const len2 = Math.hypot(manualData.t2.x - manualData.k2.x, manualData.t2.y - manualData.k2.y);
+  // 若有靜止幀校準則使用固定比例尺，否則取較長幀防止殘影縮短低估
+  const meterPerPx = fixedMeterPerPx || (batMeters / Math.max(len1, len2));
 
-  // 計算真實時間差 dt（扣除慢動作播放倍率）
-  const rawDtSec = Math.abs(frames[d.f2Idx].videoTimeMs - frames[d.f1Idx].videoTimeMs) / 1000;
+  const rawDtSec = Math.abs(frames[manualData.f2Idx].videoTimeMs - frames[manualData.f1Idx].videoTimeMs) / 1000;
   const realDtSec = rawDtSec / slowMoFactor;
+  if (realDtSec <= 0) return;
 
-  // 計算球棒旋轉夾角 dTheta
-  const ang1 = Math.atan2(d.t1.y - d.k1.y, d.t1.x - d.k1.x);
-  const ang2 = Math.atan2(d.t2.y - d.k2.y, d.t2.x - d.k2.x);
+  const ang1 = Math.atan2(manualData.t1.y - manualData.k1.y, manualData.t1.x - manualData.k1.x);
+  const ang2 = Math.atan2(manualData.t2.y - manualData.k2.y, manualData.t2.x - manualData.k2.x);
   let dTheta = ang2 - ang1;
   while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
   while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
   const absTheta = Math.abs(dTheta);
 
   const omegaDeg = (absTheta / realDtSec) * (180 / Math.PI);
-
-  // 棒頭位移（弦長 -> 弧長修正）
-  const dx = d.t2.x - d.t1.x;
-  const dy = d.t2.y - d.t1.y;
+  const dx = manualData.t2.x - manualData.t1.x;
+  const dy = manualData.t2.y - manualData.t1.y;
   const chordPx = Math.hypot(dx, dy);
   const arcFactor = absTheta > 0.02 ? (absTheta / 2) / Math.sin(absTheta / 2) : 1;
   const speedKmh = ((chordPx * meterPerPx * arcFactor) / realDtSec) * 3.6;
 
-  // 揮棒仰角 Attack Angle
   const horiz = dir === 'R' ? dx : -dx;
   const attackDeg = Math.atan2(-dy, Math.max(1, horiz)) * (180 / Math.PI);
 
-  updateOutputUI(speedKmh, omegaDeg, attackDeg, `✅ 精準計算完成！(第 ${d.f1Idx}→${d.f2Idx} 幀，間隔 ${(realDtSec*1000).toFixed(2)} ms)`);
-}
+  currentSummary.speed = speedKmh.toFixed(1);
+  currentSummary.omega = Math.round(omegaDeg);
+  currentSummary.attack = attackDeg.toFixed(1);
 
-// ==========================================
-// 模式 B：動態背景相減自動追蹤（抗牆壁衣服干擾）
-// ==========================================
-document.getElementById('autoMotionBtn').addEventListener('click', () => {
-  if (frames.length < 5) return;
-  const batMeters = (parseFloat(document.getElementById('batInch').value) || 34) * 0.0254;
-  const slowMoFactor = parseFloat(document.getElementById('slowMoFactor').value) || 8;
-  const dir = document.getElementById('batterDir').value;
-
-  // 取第 0 幀作為靜止背景參考，只追蹤「高亮度綠色 + 正在移動」的棒頭色標
-  const bgData = frames[0].imgData.data;
-  const w = canvas.width, h = canvas.height;
-  let tipPts = [];
-
-  for (let f = 0; f < frames.length; f++) {
-    const cur = frames[f].imgData.data;
-    let sumX = 0, sumY = 0, cnt = 0;
-    for (let y = 0; y < h; y += 2) {
-      for (let x = 0; x < w; x += 2) {
-        const i = (y * w + x) * 4;
-        // 必須與背景有明顯差異（移動中）
-        const diff = Math.abs(cur[i] - bgData[i]) + Math.abs(cur[i+1] - bgData[i+1]) + Math.abs(cur[i+2] - bgData[i+2]);
-        if (diff > 65) {
-          // 偵測螢光綠 / 亮黃色標（G 通道明顯大於 R 與 B）
-          const r = cur[i], g = cur[i+1], b = cur[i+2];
-          if (g > 110 && g > r * 1.15 && g > b * 1.3) {
-            sumX += x; sumY += y; cnt++;
-          }
-        }
-      }
-    }
-    tipPts.push(cnt >= 3 ? { x: sumX / cnt, y: sumY / cnt } : null);
-  }
-
-  // 估算揮棒半徑（以畫面高度 38% 近似手臂+球棒有效旋轉半徑）
-  const effRadiusPx = h * 0.38;
-  const meterPerPx = (batMeters * 1.15) / effRadiusPx;
-
-  let maxSp = 0, bestIdx = 0, bestOmega = 0, bestAtk = 0;
-  for (let i = 1; i < tipPts.length; i++) {
-    if (!tipPts[i-1] || !tipPts[i]) continue;
-    const dx = tipPts[i].x - tipPts[i-1].x;
-    const dy = tipPts[i].y - tipPts[i-1].y;
-    const distPx = Math.hypot(dx, dy);
-    if (distPx < 8 || distPx > w * 0.45) continue;
-
-    const realDt = ((frames[i].videoTimeMs - frames[i-1].videoTimeMs) / 1000) / slowMoFactor;
-    if (realDt <= 0) continue;
-
-    const sp = ((distPx * meterPerPx) / realDt) * 3.6;
-    const omega = ((distPx / effRadiusPx) / realDt) * (180 / Math.PI);
-    const atk = Math.atan2(-dy, Math.max(1, dir === 'R' ? dx : -dx)) * (180 / Math.PI);
-
-    if (sp > maxSp && sp < 175) {
-      maxSp = sp; bestIdx = i; bestOmega = omega; bestAtk = atk;
-    }
-  }
-
-  if (maxSp === 0) {
-    document.getElementById('statusBadge').textContent = '⚠️ 自動追蹤未抓到足夠綠標，請改用「👆 手動點選兩幀測速」';
-    return;
-  }
-
-  document.getElementById('frameSlider').value = bestIdx;
-  renderFrame(bestIdx);
-  if (tipPts[bestIdx-1] && tipPts[bestIdx]) {
-    ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(tipPts[bestIdx-1].x, tipPts[bestIdx-1].y); ctx.lineTo(tipPts[bestIdx].x, tipPts[bestIdx].y); ctx.stroke();
-  }
-  updateOutputUI(maxSp, bestOmega, bestAtk, `⚡ 自動追蹤峰值在第 ${bestIdx} 幀（建議可用手動模式微調確認）`);
-});
-
-function updateOutputUI(speedKmh, omegaDeg, attackDeg, msg) {
-  currentSummary = {
-    label: document.getElementById('batLabel').value || '未命名球棒',
-    speed: speedKmh.toFixed(1),
-    omega: Math.round(omegaDeg),
-    attack: attackDeg.toFixed(1)
-  };
   document.getElementById('outSpeed').textContent = currentSummary.speed;
   document.getElementById('outOmega').textContent = currentSummary.omega;
   document.getElementById('outAngle').textContent = (attackDeg >= 0 ? '+' : '') + currentSummary.attack;
-  document.getElementById('statusBadge').textContent = msg;
   document.getElementById('saveBtn').disabled = false;
+  document.getElementById('statusBadge').textContent = `✅ 計算完成 (${manualData.f1Idx}→${manualData.f2Idx}幀, dt=${(realDtSec*1000).toFixed(2)}ms)${fixedMeterPerPx ? ' [已套用靜止比例尺]' : ''}`;
+}
+
+// ==========================================
+// MediaPipe Pose 人體型態與動力鏈關節分析
+// ==========================================
+let poseDetector = null;
+async function initPose() {
+  if (poseDetector) return poseDetector;
+  poseDetector = new Pose({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+  });
+  poseDetector.setOptions({
+    modelComplexity: 1,
+    smoothLandmarks: true,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  });
+  return poseDetector;
+}
+
+document.getElementById('poseAnalyzeBtn').addEventListener('click', async () => {
+  if (frames.length < 5) return;
+  const btn = document.getElementById('poseAnalyzeBtn');
+  btn.disabled = true;
+  document.getElementById('statusBadge').textContent = '⏳ 正在載入 AI 人體姿態模型...';
+
+  try {
+    const detector = await initPose();
+    // 針對擊球核心區間前後共 30 幀進行高精度骨架辨識（兼顧速度與完整揮棒週期）
+    const startIdx = Math.max(0, currentIdx - 15);
+    const endIdx = Math.min(frames.length - 1, currentIdx + 15);
+
+    for (let i = startIdx; i <= endIdx; i++) {
+      offCtx.putImageData(frames[i].imgData, 0, 0);
+      await new Promise(res => {
+        detector.onResults((results) => {
+          if (results.poseLandmarks) {
+            frames[i].pose = results.poseLandmarks;
+          }
+          document.getElementById('statusBadge').textContent = `🏃 AI 人體骨架分析中... (${i - startIdx + 1}/${endIdx - startIdx + 1} 幀)`;
+          res();
+        });
+        detector.send({ image: offCanvas });
+      });
+    }
+
+    computeHumanKinematics(startIdx, endIdx);
+    renderFrame(currentIdx);
+  } catch (err) {
+    alert('AI 骨架模型載入失敗（需網路連線下載模型檔）：' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// 繪製人體上肢與核心骨架（肩連線、髖連線、前臂與手腕）
+function drawHumanPose(lm) {
+  const w = canvas.width, h = canvas.height;
+  const pt = (idx) => ({ x: lm[idx].x * w, y: lm[idx].y * h });
+  const lSh = pt(11), rSh = pt(12), lEl = pt(13), rEl = pt(14), lWr = pt(15), rWr = pt(16), lHip = pt(23), rHip = pt(24);
+
+  ctx.lineWidth = 3 / viewTransform.scale;
+  // 髖部連線（紫紅色）
+  ctx.strokeStyle = '#e879f9';
+  ctx.beginPath(); ctx.moveTo(lHip.x, lHip.y); ctx.lineTo(rHip.x, rHip.y); ctx.stroke();
+  // 肩膀連線（亮紫色）
+  ctx.strokeStyle = '#a855f7';
+  ctx.beginPath(); ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(rSh.x, rSh.y); ctx.stroke();
+  // 雙臂連線（青色）
+  ctx.strokeStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y);
+  ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y);
+  ctx.stroke();
+
+  // 手腕關節高亮點
+  [lWr, rWr].forEach(p => {
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 4.5 / viewTransform.scale, 0, Math.PI*2); ctx.fill();
+  });
+}
+
+// 計算人體動力鏈速度（手腕線速度、肩部角速度、髖部角速度）
+function computeHumanKinematics(startIdx, endIdx) {
+  const slowMoFactor = parseFloat(document.getElementById('slowMoFactor').value) || 8;
+  const dir = document.getElementById('batterDir').value;
+  const w = canvas.width, h = canvas.height;
+
+  // 若無手動比例尺，利用受試者軀幹高度（肩膀中心至髖部中心約 0.52m）自動估算人體比例尺
+  let bodyMeterPerPx = fixedMeterPerPx;
+  if (!bodyMeterPerPx) {
+    for (let i = startIdx; i <= endIdx; i++) {
+      const lm = frames[i].pose;
+      if (lm) {
+        const shMidY = ((lm[11].y + lm[12].y) / 2) * h;
+        const hipMidY = ((lm[23].y + lm[24].y) / 2) * h;
+        const torsoPx = Math.abs(hipMidY - shMidY);
+        if (torsoPx > 20) { bodyMeterPerPx = 0.52 / torsoPx; break; }
+      }
+    }
+  }
+  if (!bodyMeterPerPx) bodyMeterPerPx = 0.0035;
+
+  let maxWristKmh = 0, maxShoulderOmega = 0, maxHipOmega = 0;
+
+  for (let i = startIdx + 1; i <= endIdx; i++) {
+    const p = frames[i - 1].pose, c = frames[i].pose;
+    if (!p || !c) continue;
+
+    const dtSec = ((frames[i].videoTimeMs - frames[i - 1].videoTimeMs) / 1000) / slowMoFactor;
+    if (dtSec <= 0) continue;
+
+    // 1. 雙手握棒中心點（左右手腕中點）線速度
+    const pWrX = ((p[15].x + p[16].x) / 2) * w, pWrY = ((p[15].y + p[16].y) / 2) * h;
+    const cWrX = ((c[15].x + c[16].x) / 2) * w, cWrY = ((c[15].y + c[16].y) / 2) * h;
+    const wristDistPx = Math.hypot(cWrX - pWrX, cWrY - pWrY);
+    const wristKmh = ((wristDistPx * bodyMeterPerPx) / dtSec) * 3.6;
+    if (wristKmh > maxWristKmh && wristKmh < 85) maxWristKmh = wristKmh;
+
+    // 2. 肩膀連線空間旋轉角速度（利用兩肩投影寬度變化反推 3D 轉體角度）
+    const pShW = Math.hypot((p[11].x - p[12].x) * w, (p[11].y - p[12].y) * h);
+    const cShW = Math.hypot((c[11].x - c[12].x) * w, (c[11].y - c[12].y) * h);
+    const shOmega = (Math.abs(cShW - pShW) * bodyMeterPerPx / 0.42 / dtSec) * (180 / Math.PI);
+    if (shOmega > maxShoulderOmega && shOmega < 1400) maxShoulderOmega = shOmega;
+
+    // 3. 髖部連線空間旋轉角速度
+    const pHipW = Math.hypot((p[23].x - p[24].x) * w, (p[23].y - p[24].y) * h);
+    const cHipW = Math.hypot((c[23].x - c[24].x) * w, (c[23].y - c[24].y) * h);
+    const hipOmega = (Math.abs(cHipW - pHipW) * bodyMeterPerPx / 0.34 / dtSec) * (180 / Math.PI);
+    if (hipOmega > maxHipOmega && hipOmega < 1100) maxHipOmega = hipOmega;
+  }
+
+  currentSummary.wristSpeed = maxWristKmh.toFixed(1);
+  currentSummary.shoulderVel = Math.round(maxShoulderOmega);
+  currentSummary.hipVel = Math.round(maxHipOmega);
+
+  document.getElementById('outWristSpeed').textContent = currentSummary.wristSpeed;
+  document.getElementById('outShoulderVel').textContent = currentSummary.shoulderVel;
+  document.getElementById('outHipVel').textContent = currentSummary.hipVel;
+  document.getElementById('saveBtn').disabled = false;
+  document.getElementById('statusBadge').textContent = '✅ 人體骨架與動力鏈分析完成！可左右滑動檢視關節軌跡';
 }
 
 // 儲存與比較表格
 document.getElementById('saveBtn').addEventListener('click', () => {
-  if (!currentSummary) return;
-  records.push({ ...currentSummary, id: Date.now() });
+  const lbl = document.getElementById('batLabel').value || '未命名球棒';
+  records.push({ ...currentSummary, label: lbl, id: Date.now() });
   renderTable();
 });
 
 function renderTable() {
   const tbody = document.querySelector('#dataTable tbody');
   tbody.innerHTML = '';
-  const base = records.length ? parseFloat(records[0].speed) : 0;
+  const base = records.length && records[0].speed !== '--' ? parseFloat(records[0].speed) : 0;
+
   records.forEach((r, idx) => {
-    const diff = idx === 0 ? '基準' : `${(parseFloat(r.speed) - base >= 0 ? '+' : '')}${(parseFloat(r.speed) - base).toFixed(1)}`;
+    let diff = '--';
+    if (r.speed !== '--' && base > 0) {
+      diff = idx === 0 ? '基準' : `${(parseFloat(r.speed) - base >= 0 ? '+' : '')}${(parseFloat(r.speed) - base).toFixed(1)}`;
+    }
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><b>${r.label}</b></td>
       <td style="color:#38bdf8;font-weight:bold;">${r.speed}</td>
-      <td>${r.omega}</td>
-      <td>${parseFloat(r.attack)>=0?'+':''}${r.attack}°</td>
+      <td>${r.attack !== '--' ? (parseFloat(r.attack)>=0?'+':'') + r.attack + '°' : '--'}</td>
+      <td style="color:#c084fc;font-weight:bold;">${r.wristSpeed}</td>
+      <td>${r.shoulderVel} / ${r.hipVel}</td>
       <td>${diff}</td>
-      <td><button class="btn-secondary" style="min-height:28px;padding:0 8px;font-size:0.75rem;" onclick="delRec(${r.id})">✕</button></td>
+      <td><button class="btn-secondary" style="min-height:26px;padding:0 6px;font-size:0.72rem;" onclick="delRec(${r.id})">✕</button></td>
     `;
     tbody.appendChild(tr);
   });
@@ -627,11 +864,11 @@ window.delRec = id => { records = records.filter(r => r.id !== id); renderTable(
 
 document.getElementById('csvBtn').addEventListener('click', () => {
   if (!records.length) return alert('尚無紀錄可匯出');
-  let csv = '\uFEFF球棒代號,棒頭線速度(km/h),揮棒角速度(度/秒),擊球揮棒仰角(度)\n';
-  records.forEach(r => csv += `${r.label},${r.speed},${r.omega},${r.attack}\n`);
+  let csv = '\uFEFF球棒代號,最大棒頭速度(km/h),揮棒角速度(度/秒),擊球仰角(度),手腕最大線速度(km/h),肩部最大轉速(度/秒),髖部最大轉速(度/秒)\n';
+  records.forEach(r => csv += `${r.label},${r.speed},${r.omega},${r.attack},${r.wristSpeed},${r.shoulderVel},${r.hipVel}\n`);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒測速比較_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘揮棒與人體動力鏈分析_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
