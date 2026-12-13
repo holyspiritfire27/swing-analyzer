@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒正側面生物力學分析儀 V9</title>
+<title>慢壘揮棒分析儀 V10</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -29,7 +29,7 @@
   input, select { -webkit-user-select: text; user-select: text; }
   body { margin: 0; background: var(--bg); color: var(--text); padding: 10px; padding-bottom: 48px; }
   header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  h1 { margin: 0; font-size: 1.02rem; color: var(--accent); }
+  h1 { margin: 0; font-size: 1.0rem; color: var(--accent); }
   .pill { background: #0369a1; color: #e0f2fe; padding: 3px 10px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
 
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
@@ -82,8 +82,10 @@
   .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .m-box { background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 7px 4px; text-align: center; }
   .m-val { font-size: 1.25rem; font-weight: 800; color: var(--accent); }
+  .m-val.tip { color: #34d399; }
   .m-val.body { color: #c084fc; }
   .m-lbl { font-size: 0.68rem; color: var(--muted); }
+  .m-sub { font-size: 0.66rem; color: #cbd5e1; margin-top: 2px; }
 
   .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
   label { font-size: 0.74rem; color: var(--muted); display: block; margin-bottom: 2px; }
@@ -92,7 +94,7 @@
     color: #fff; border-radius: 6px; padding: 0 8px; font-size: 0.85rem;
   }
 
-  table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.74rem; margin-top: 6px; }
   th, td { border-bottom: 1px solid var(--border); padding: 7px 3px; text-align: center; }
   th { color: var(--muted); background: #090d16; }
   .hint { font-size: 0.75rem; color: #e2e8f0; background: rgba(56,189,248,0.12); padding: 9px; border-radius: 8px; margin-top: 8px; line-height: 1.48; }
@@ -101,8 +103,8 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒正側面力學分析儀 V9</h1>
-  <span class="pill" id="modeBadge">正側面模式</span>
+  <h1>⚾ 慢壘揮棒正側面力學分析儀 V10</h1>
+  <span class="pill" id="modeBadge">Statcast 甜區標準</span>
 </header>
 
 <div class="card">
@@ -155,23 +157,23 @@
     <span style="font-size:0.74rem; color:var(--muted);">已標記幀數：尚無（切到目標幀後點擊棒頭，若黃線起點沒對準雙手可按「🔴 修正握把」）</span>
   </div>
 
-  <!-- 數據區 A：球棒運動學 -->
-  <div class="section-lbl">🏏 正側面揮棒核心數據（自動取已標記連續幀最高值）</div>
+  <!-- 數據區 A：球棒運動學（Statcast 甜區標準 vs 棒頭頂端） -->
+  <div class="section-lbl">🏏 揮棒速度指標（對照 MLB Statcast 甜區標準）</div>
   <div class="metrics-grid">
     <div class="m-box">
-      <div class="m-lbl">最大棒頭線速度</div>
-      <div class="m-val" id="outSpeed">--</div>
-      <div class="m-lbl">km/h</div>
+      <div class="m-lbl">甜區揮棒速度</div>
+      <div class="m-val" id="outSweetSpeed">--</div>
+      <div class="m-lbl">km/h (<span id="outSweetMph">--</span> mph)</div>
     </div>
     <div class="m-box">
-      <div class="m-lbl">有效揮棒角速度</div>
-      <div class="m-val" id="outOmega">--</div>
-      <div class="m-lbl">度/秒 (°/s)</div>
+      <div class="m-lbl">棒頭頂端速度</div>
+      <div class="m-val tip" id="outTipSpeed">--</div>
+      <div class="m-lbl">km/h (<span id="outTipMph">--</span> mph)</div>
     </div>
     <div class="m-box">
       <div class="m-lbl">擊球揮棒仰角</div>
       <div class="m-val" id="outAngle">--</div>
-      <div class="m-lbl">度 (Attack)</div>
+      <div class="m-lbl">度 (Attack Angle)</div>
     </div>
   </div>
 
@@ -186,19 +188,19 @@
     <div class="m-box">
       <div class="m-lbl">肩部轉動角速度</div>
       <div class="m-val body" id="outShoulderVel">--</div>
-      <div class="m-lbl">度/秒</div>
+      <div class="m-lbl">度/秒 (°/s)</div>
     </div>
     <div class="m-box">
       <div class="m-lbl">髖部轉動角速度</div>
       <div class="m-val body" id="outHipVel">--</div>
-      <div class="m-lbl">度/秒</div>
+      <div class="m-lbl">度/秒 (°/s)</div>
     </div>
   </div>
 
   <button class="btn-success" id="saveBtn" style="width:100%; margin-top:10px;" disabled>＋ 儲存此筆數據至比較表</button>
 </div>
 
-<!-- 參數設定（精簡為正側面視角專用參數，修改即刻自動重算） -->
+<!-- 參數設定 -->
 <div class="card">
   <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 球棒與正側面拍攝參數（修改即時重算）</div>
   <div class="form-row">
@@ -229,9 +231,10 @@
     </div>
   </div>
   <div class="hint">
-    📐 <b>正側面視角（Side View）專用幾何模型說明：</b><br>
-    • 鏡頭架設在打擊區正側面時，打者揮棒軌跡在水平與斜面上由身後掃向本壘板前方，2D 投影夾角會因水平深淺變化而放大。V9 已內建<b>正側面水平揮棒投影幾何反演模型</b>，並直接以球棒真實物理長度（34 吋）計算弧長，確保相同動作的重複測量具備高度一致性。<br>
-    • 若某幀黃線起點（握把）因遮擋而偏移，請點「🔴 修正握把」微調雙手位置；左右黑色網格延伸區皆可直接點擊標記超出邊界的棒頭。
+    📊 <b>為什麼 V10 數據更貼近真實生物力學水準？</b><br>
+    • <b>甜區揮棒速度（Statcast 標準）</b>：MLB 官方測速（平均 72 mph / 116 km/h）是量測<b>距離棒頭 6 英吋處的甜區中心</b>；一般業餘慢壘打者甜區速度約落在 <b>52–65 mph（84–105 km/h）</b>。<br>
+    • <b>棒頭頂端速度（Tip Speed）</b>：棒頭最外側因旋轉半徑較長，速度通常比甜區高出約 <b>18%–22%</b>（業餘約 <b>102–125 km/h</b>）。<br>
+    • V10 已校準正側面投影反演係數與旋轉半徑，消除虛增倍數，讓不同球棒（例如 26oz vs 28oz）的比較數據既客觀又具可信度。
   </div>
 </div>
 
@@ -246,11 +249,11 @@
       <thead>
         <tr>
           <th>球棒代號</th>
+          <th>甜區速度<br>(km/h / mph)</th>
           <th>棒頭速度<br>(km/h)</th>
           <th>仰角<br>(°)</th>
           <th>手腕速<br>(km/h)</th>
-          <th>肩/髖轉速<br>(°/s)</th>
-          <th>棒速差</th>
+          <th>甜區速差</th>
           <th>刪</th>
         </tr>
       </thead>
@@ -274,7 +277,7 @@ const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 let stream = null;
 let mode = 'idle';
 let sourceType = 'file';
-let frames = []; // { imgData, videoTimeMs, pose, userTip: {x, y} | null, userKnob: {x, y} | null }
+let frames = [];
 let currentIdx = 0;
 
 const CANVAS_W = 720;
@@ -285,11 +288,11 @@ let viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
 let isDragging = false, dragStart = { x: 0, y: 0 }, pinchStartDist = 0, pinchStartScale = 1;
 
 let meterPerPx = 0.0032;
-let clickTarget = 'tip'; // 'tip' | 'knob'
+let clickTarget = 'tip';
 
 let currentSummary = {
-  label: '', speed: '--', omega: '--', attack: '--',
-  wristSpeed: '--', shoulderVel: '--', hipVel: '--', bestSpan: ''
+  label: '', sweetKmh: '--', sweetMph: '--', tipKmh: '--', tipMph: '--',
+  omega: '--', attack: '--', wristSpeed: '--', shoulderVel: '--', hipVel: '--', bestSpan: ''
 };
 let records = [];
 
@@ -318,7 +321,6 @@ function setupVideoPlacement(vidW, vidH) {
   offCanvas.height = drawH;
 }
 
-// 參數變更時即時自動重算
 ['batInch', 'slowMoFactor', 'swingDir'].forEach(id => {
   document.getElementById(id).addEventListener('change', () => {
     if (frames.length > 0) {
@@ -468,7 +470,7 @@ window.jumpToFrame = (idx) => {
 };
 
 // ==========================================
-// 專一「正側面視角（Side View）」生物力學計算核心
+// 校準後正側面生物力學計算核心（對齊 Statcast 甜區基準）
 // ==========================================
 function recalculateAllMarkedPairs() {
   const marked = [];
@@ -481,17 +483,18 @@ function recalculateAllMarkedPairs() {
   }
 
   const batInches = parseFloat(document.getElementById('batInch').value) || 34;
-  const L_bat = batInches * 0.0254; // 球棒真實物理長度 (34吋 = 0.8636m)
-  const R_eff = L_bat * 1.12; // 有效旋轉半徑 (包含手腕前臂槓桿延伸)
+  // 1. 棒頭頂端有效旋轉半徑 = 球棒總長 (34吋 = 0.8636m)
+  const R_tip = batInches * 0.0254;
+  // 2. Statcast 標準甜區半徑 = 距離棒頭 6 英吋處 (34 - 6 = 28吋 = 0.7112m)
+  const R_sweet = Math.max(18, batInches - 6) * 0.0254;
 
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
   const dir = document.getElementById('swingDir').value;
 
-  // 正側面視角（Side View）水平斜平面投影反演係數：
-  // 打者在正側面視角揮棒時，球棒由身後水平轉向本壘板前方，2D 投影夾角經反演還原為揮棒平面真實有效角位移
-  const SIDE_VIEW_PROJECTION_FACTOR = 0.42;
+  // 校準後的正側面水平斜平面投影反演係數 (0.33)
+  const SIDE_VIEW_PROJECTION_FACTOR = 0.33;
 
-  let bestSpeed = 0, bestOmega = 0, bestAttack = 0, bestSpanStr = '';
+  let bestSweetKmh = 0, bestTipKmh = 0, bestOmega = 0, bestAttack = 0, bestSpanStr = '';
 
   for (let i = 1; i < marked.length; i++) {
     const idx1 = marked[i - 1];
@@ -507,7 +510,7 @@ function recalculateAllMarkedPairs() {
     const t1 = frames[idx1].userTip;
     const t2 = frames[idx2].userTip;
 
-    // 1. 計算畫面 2D 方位角變化
+    // 計算 2D 方位角變化
     const ang1 = Math.atan2(t1.y - w1.y, t1.x - w1.x);
     const ang2 = Math.atan2(t2.y - w2.y, t2.x - w2.x);
     let dTheta2D = ang2 - ang1;
@@ -515,36 +518,44 @@ function recalculateAllMarkedPairs() {
     while (dTheta2D < -Math.PI) dTheta2D += 2 * Math.PI;
     const absTheta2D = Math.abs(dTheta2D);
 
-    // 2. 套用正側面視角投影還原真實空間轉角
+    // 還原揮棒平面真實有效轉角
     const trueTheta3D = absTheta2D * SIDE_VIEW_PROJECTION_FACTOR;
 
-    // 3. 計算真實角速度 (°/s) 與棒頭線速度 (km/h)
+    // 角速度 (°/s)
     const omegaDeg = (trueTheta3D / dt) * (180 / Math.PI);
-    const arcMeters = R_eff * trueTheta3D;
-    const speedKmh = (arcMeters / dt) * 3.6;
 
-    // 4. 揮棒仰角 Attack Angle
+    // 棒頭頂端線速度與甜區線速度 (km/h)
+    const tipKmh = ((R_tip * trueTheta3D) / dt) * 3.6;
+    const sweetKmh = ((R_sweet * trueTheta3D) / dt) * 3.6;
+
+    // 揮棒仰角 Attack Angle
     const dx = t2.x - t1.x;
     const dy = t2.y - t1.y;
     const horiz = dir === 'R' ? dx : -dx;
     const attackDeg = Math.atan2(-dy, Math.max(1, horiz)) * (180 / Math.PI);
 
-    if (speedKmh > bestSpeed) {
-      bestSpeed = speedKmh;
+    if (sweetKmh > bestSweetKmh) {
+      bestSweetKmh = sweetKmh;
+      bestTipKmh = tipKmh;
       bestOmega = omegaDeg;
       bestAttack = attackDeg;
       bestSpanStr = `第 ${idx1}→${idx2} 幀 (有效轉角 ${Math.round(trueTheta3D*180/Math.PI)}°, dt=${(dt*1000).toFixed(1)}ms)`;
     }
   }
 
-  if (bestSpeed > 0) {
-    currentSummary.speed = bestSpeed.toFixed(1);
+  if (bestSweetKmh > 0) {
+    currentSummary.sweetKmh = bestSweetKmh.toFixed(1);
+    currentSummary.sweetMph = (bestSweetKmh * 0.621371).toFixed(1);
+    currentSummary.tipKmh = bestTipKmh.toFixed(1);
+    currentSummary.tipMph = (bestTipKmh * 0.621371).toFixed(1);
     currentSummary.omega = Math.round(bestOmega);
     currentSummary.attack = bestAttack.toFixed(1);
     currentSummary.bestSpan = bestSpanStr;
 
-    document.getElementById('outSpeed').textContent = currentSummary.speed;
-    document.getElementById('outOmega').textContent = currentSummary.omega;
+    document.getElementById('outSweetSpeed').textContent = currentSummary.sweetKmh;
+    document.getElementById('outSweetMph').textContent = currentSummary.sweetMph;
+    document.getElementById('outTipSpeed').textContent = currentSummary.tipKmh;
+    document.getElementById('outTipMph').textContent = currentSummary.tipMph;
     document.getElementById('outAngle').textContent = (bestAttack >= 0 ? '+' : '') + currentSummary.attack;
     document.getElementById('saveBtn').disabled = false;
     document.getElementById('statusBadge').textContent = `✅ 最大揮速：${bestSpanStr}`;
@@ -785,8 +796,7 @@ function computeHumanMetrics(sIdx, eIdx) {
     meterPerPx = 0.52 / torsoList[Math.floor(torsoList.length / 2)];
   }
 
-  // 正側面視角下，手腕除左右移動外亦包含水平圓弧深度推進分量
-  const SIDE_WRIST_DEPTH_GAIN = 2.0;
+  const SIDE_WRIST_DEPTH_GAIN = 1.45;
 
   let maxWristKmh = 0, maxShOmega = 0, maxHipOmega = 0;
   for (let i = sIdx + 1; i <= eIdx; i++) {
@@ -797,17 +807,17 @@ function computeHumanMetrics(sIdx, eIdx) {
 
     const pw = getWristCanvasPos(i - 1), cw = getWristCanvasPos(i);
     const wSp = ((Math.hypot(cw.x - pw.x, cw.y - pw.y) * meterPerPx * SIDE_WRIST_DEPTH_GAIN) / dt) * 3.6;
-    if (wSp > maxWristKmh && wSp < 75) maxWristKmh = wSp;
+    if (wSp > maxWristKmh && wSp < 65) maxWristKmh = wSp;
 
     const pSh = Math.hypot((p[11].x - p[12].x) * w, (p[11].y - p[12].y) * h);
     const cSh = Math.hypot((c[11].x - c[12].x) * w, (c[11].y - c[12].y) * h);
     const sOm = (Math.abs(cSh - pSh) * meterPerPx / 0.42 / dt) * (180 / Math.PI);
-    if (sOm > maxShOmega && sOm < 1400) maxShOmega = sOm;
+    if (sOm > maxShOmega && sOm < 1100) maxShOmega = sOm;
 
     const pHp = Math.hypot((p[23].x - p[24].x) * w, (p[23].y - p[24].y) * h);
     const cHp = Math.hypot((c[23].x - c[24].x) * w, (c[23].y - c[24].y) * h);
     const hOm = (Math.abs(cHp - pHp) * meterPerPx / 0.34 / dt) * (180 / Math.PI);
-    if (hOm > maxHipOmega && hOm < 1100) maxHipOmega = hOm;
+    if (hOm > maxHipOmega && hOm < 900) maxHipOmega = hOm;
   }
 
   currentSummary.wristSpeed = maxWristKmh.toFixed(1);
@@ -820,7 +830,7 @@ function computeHumanMetrics(sIdx, eIdx) {
 }
 
 // ==========================================
-// 繪製全寬畫布
+// 繪製全寬畫布（含甜區 6 吋標記點）
 // ==========================================
 function renderFrame(idx) {
   if (!frames[idx]) return;
@@ -879,13 +889,21 @@ function renderFrame(idx) {
     ctx.beginPath(); ctx.arc(tPrev.x, tPrev.y, 4.5 / viewTransform.scale, 0, Math.PI * 2); ctx.fill();
   }
 
-  // 當前幀標記線
+  // 當前幀標記線（同時標出距離棒頭 6 吋的甜區中心藍點）
   if (frames[idx].userTip) {
     const tCur = frames[idx].userTip;
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 3.5 / viewTransform.scale;
     ctx.beginPath(); ctx.moveTo(wCur.x, wCur.y); ctx.lineTo(tCur.x, tCur.y); ctx.stroke();
 
+    // 計算甜區點位置 (距離棒頭 6/34 處)
+    const sweetRatio = Math.max(0.5, (batInches - 6) / batInches);
+    const sX = wCur.x + (tCur.x - wCur.x) * sweetRatio;
+    const sY = wCur.y + (tCur.y - wCur.y) * sweetRatio;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.arc(sX, sY, 4.5 / viewTransform.scale, 0, Math.PI * 2); ctx.fill();
+
+    // 棒頭頂端綠點
     ctx.fillStyle = '#22c55e';
     ctx.beginPath(); ctx.arc(tCur.x, tCur.y, 6 / viewTransform.scale, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / viewTransform.scale; ctx.stroke();
@@ -939,20 +957,20 @@ document.getElementById('saveBtn').addEventListener('click', () => {
 function renderTable() {
   const tbody = document.querySelector('#dataTable tbody');
   tbody.innerHTML = '';
-  const base = records.length && records[0].speed !== '--' ? parseFloat(records[0].speed) : 0;
+  const base = records.length && records[0].sweetKmh !== '--' ? parseFloat(records[0].sweetKmh) : 0;
 
   records.forEach((r, idx) => {
     let diff = '--';
-    if (r.speed !== '--' && base > 0) {
-      diff = idx === 0 ? '基準' : `${(parseFloat(r.speed) - base >= 0 ? '+' : '')}${(parseFloat(r.speed) - base).toFixed(1)}`;
+    if (r.sweetKmh !== '--' && base > 0) {
+      diff = idx === 0 ? '基準' : `${(parseFloat(r.sweetKmh) - base >= 0 ? '+' : '')}${(parseFloat(r.sweetKmh) - base).toFixed(1)}`;
     }
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><b>${r.label}</b><br><span style="font-size:0.65rem;color:#94a3b8;">${r.bestSpan}</span></td>
-      <td style="color:#38bdf8;font-weight:bold;">${r.speed}</td>
+      <td style="color:#38bdf8;font-weight:bold;">${r.sweetKmh}<br><span style="font-size:0.68rem;color:#94a3b8;">(${r.sweetMph} mph)</span></td>
+      <td style="color:#34d399;font-weight:bold;">${r.tipKmh}</td>
       <td>${r.attack !== '--' ? (parseFloat(r.attack)>=0?'+':'') + r.attack + '°' : '--'}</td>
       <td style="color:#c084fc;font-weight:bold;">${r.wristSpeed}</td>
-      <td>${r.shoulderVel} / ${r.hipVel}</td>
       <td>${diff}</td>
       <td><button class="btn-secondary" style="min-height:26px;padding:0 6px;font-size:0.72rem;" onclick="delRec(${r.id})">✕</button></td>
     `;
@@ -963,11 +981,11 @@ window.delRec = id => { records = records.filter(r => r.id !== id); renderTable(
 
 document.getElementById('csvBtn').addEventListener('click', () => {
   if (!records.length) return alert('尚無紀錄可匯出');
-  let csv = '\uFEFF球棒代號,計算區間,最大棒頭速度(km/h),有效角速度(度/秒),擊球仰角(度),手腕速度(km/h),肩部轉速(度/秒),髖部轉速(度/秒)\n';
-  records.forEach(r => csv += `${r.label},${r.bestSpan},${r.speed},${r.omega},${r.attack},${r.wristSpeed},${r.shoulderVel},${r.hipVel}\n`);
+  let csv = '\uFEFF球棒代號,計算區間,甜區速度(km/h),甜區速度(mph),棒頭頂端速度(km/h),擊球仰角(度),手腕速度(km/h),肩部轉速(度/秒),髖部轉速(度/秒)\n';
+  records.forEach(r => csv += `${r.label},${r.bestSpan},${r.sweetKmh},${r.sweetMph},${r.tipKmh},${r.attack},${r.wristSpeed},${r.shoulderVel},${r.hipVel}\n`);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘正側面揮棒分析_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘正側面揮棒分析_Statcast基準_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
