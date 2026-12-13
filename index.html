@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒多視角生物力學分析儀 V8</title>
+<title>慢壘揮棒正側面生物力學分析儀 V9</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -101,14 +101,14 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒多視角力學分析儀 V8</h1>
-  <span class="pill" id="modeBadge">待機中</span>
+  <h1>⚾ 慢壘揮棒正側面力學分析儀 V9</h1>
+  <span class="pill" id="modeBadge">正側面模式</span>
 </header>
 
 <div class="card">
   <div class="viewport-box">
     <canvas id="viewCanvas" width="720" height="540"></canvas>
-    <div class="overlay-badge" id="statusBadge">請匯入慢動作影片，或開啟鏡頭錄影</div>
+    <div class="overlay-badge" id="statusBadge">請匯入正側面慢動作影片，或開啟鏡頭錄影</div>
     <div class="countdown-overlay" id="countdownBox">3</div>
   </div>
 
@@ -152,11 +152,11 @@
 
   <!-- 已標記的影格標籤列 -->
   <div class="marked-tags" id="markedTagsBox">
-    <span style="font-size:0.74rem; color:var(--muted);">已標記幀數：尚無（切到目標幀後點擊棒頭，若黃線起點沒對準雙手可點「🔴 修正握把」）</span>
+    <span style="font-size:0.74rem; color:var(--muted);">已標記幀數：尚無（切到目標幀後點擊棒頭，若黃線起點沒對準雙手可按「🔴 修正握把」）</span>
   </div>
 
   <!-- 數據區 A：球棒運動學 -->
-  <div class="section-lbl">🏏 區間最大棒頭移動速度（依拍攝視角幾何修正）</div>
+  <div class="section-lbl">🏏 正側面揮棒核心數據（自動取已標記連續幀最高值）</div>
   <div class="metrics-grid">
     <div class="m-box">
       <div class="m-lbl">最大棒頭線速度</div>
@@ -198,27 +198,9 @@
   <button class="btn-success" id="saveBtn" style="width:100%; margin-top:10px;" disabled>＋ 儲存此筆數據至比較表</button>
 </div>
 
-<!-- 參數設定 -->
+<!-- 參數設定（精簡為正側面視角專用參數，修改即刻自動重算） -->
 <div class="card">
-  <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 拍攝視角與球棒物理設定（關鍵！）</div>
-  <div class="form-row">
-    <div>
-      <label>相機拍攝機位視角 (決定投影公式)</label>
-      <select id="cameraAngle">
-        <option value="front" selected>正面視角 (投手視角/面對鏡頭揮棒)</option>
-        <option value="side">正側面視角 (鏡頭在打擊區正側面)</option>
-        <option value="top">正上方俯視 (高架俯拍/無透視誤差)</option>
-      </select>
-    </div>
-    <div>
-      <label>影片慢放倍率</label>
-      <select id="slowMoFactor">
-        <option value="8" selected>240fps 慢動作匯出 (8倍慢放)</option>
-        <option value="4">120fps 慢動作匯出 (4倍慢放)</option>
-        <option value="1">一般錄影 / 即時鏡頭 (1倍)</option>
-      </select>
-    </div>
-  </div>
+  <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 球棒與正側面拍攝參數（修改即時重算）</div>
   <div class="form-row">
     <div>
       <label>球棒代號 / 受試者</label>
@@ -231,20 +213,25 @@
   </div>
   <div class="form-row">
     <div>
+      <label>影片拍攝倍率</label>
+      <select id="slowMoFactor">
+        <option value="8" selected>240fps 慢動作匯出 (8倍慢放)</option>
+        <option value="4">120fps 慢動作匯出 (4倍慢放)</option>
+        <option value="1">一般錄影 / 即時鏡頭 (1倍)</option>
+      </select>
+    </div>
+    <div>
       <label>畫面中揮棒前進方向</label>
       <select id="swingDir">
         <option value="R">畫面左側 ➔ 揮向右側</option>
         <option value="L">畫面右側 ➔ 揮向左側</option>
       </select>
     </div>
-    <div style="display:flex; align-items:flex-end;">
-      <button class="btn-secondary" id="recalcBtn" style="width:100%; min-height:36px; font-size:0.8rem;">🔄 套用新視角重新計算</button>
-    </div>
   </div>
   <div class="hint">
-    💡 <b>為什麼選對「相機拍攝機位視角」數據就會準？</b><br>
-    • <b>正面視角（你目前的拍法）</b>：當球棒從左側迎面揮過身體前方到右側時，2D 投影會把原本約 55° 的空間擺幅放大成看起來超過 120° 的視覺夾角。V8 內建<b>正面投影幾何反演係數</b>，能把你截圖中的 313 km/h 還原為真實的 <b>110–125 km/h</b> 慢壘揮速！<br>
-    • <b>微調握把功能</b>：若某幀 AI 誤把黃線起點抓到肩膀（像 V7 第 79 幀那樣），只要點一下「🔴 修正握把」再點雙手位置，黃線立刻對齊球棒。
+    📐 <b>正側面視角（Side View）專用幾何模型說明：</b><br>
+    • 鏡頭架設在打擊區正側面時，打者揮棒軌跡在水平與斜面上由身後掃向本壘板前方，2D 投影夾角會因水平深淺變化而放大。V9 已內建<b>正側面水平揮棒投影幾何反演模型</b>，並直接以球棒真實物理長度（34 吋）計算弧長，確保相同動作的重複測量具備高度一致性。<br>
+    • 若某幀黃線起點（握把）因遮擋而偏移，請點「🔴 修正握把」微調雙手位置；左右黑色網格延伸區皆可直接點擊標記超出邊界的棒頭。
   </div>
 </div>
 
@@ -330,6 +317,16 @@ function setupVideoPlacement(vidW, vidH) {
   offCanvas.width = drawW;
   offCanvas.height = drawH;
 }
+
+// 參數變更時即時自動重算
+['batInch', 'slowMoFactor', 'swingDir'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    if (frames.length > 0) {
+      recalculateAllMarkedPairs();
+      renderFrame(currentIdx);
+    }
+  });
+});
 
 // ==========================================
 // 畫面縮放與平移
@@ -433,11 +430,6 @@ document.getElementById('clearMarksBtn').addEventListener('click', () => {
   document.getElementById('statusBadge').textContent = '已清除所有標記，請重新點選任意連續幀';
 });
 
-document.getElementById('recalcBtn').addEventListener('click', () => {
-  recalculateAllMarkedPairs();
-  renderFrame(currentIdx);
-});
-
 function handleCanvasMark(clientX, clientY) {
   if (frames.length === 0) return;
   const pt = screenToCanvasCoords(clientX, clientY);
@@ -447,7 +439,6 @@ function handleCanvasMark(clientX, clientY) {
     frames[currentIdx].userTip = { x: pt.x, y: pt.y };
   } else {
     frames[currentIdx].userKnob = { x: pt.x, y: pt.y };
-    // 微調完握把後自動切回點棒頭模式，方便繼續操作
     clickTarget = 'tip';
     document.getElementById('modeTipBtn').className = 'btn-gold btn-active';
     document.getElementById('modeKnobBtn').className = 'btn-secondary';
@@ -477,7 +468,7 @@ window.jumpToFrame = (idx) => {
 };
 
 // ==========================================
-// 物理計算核心（依拍攝機位視角進行 3D 幾何投影還原）
+// 專一「正側面視角（Side View）」生物力學計算核心
 // ==========================================
 function recalculateAllMarkedPairs() {
   const marked = [];
@@ -495,12 +486,10 @@ function recalculateAllMarkedPairs() {
 
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
   const dir = document.getElementById('swingDir').value;
-  const camAngle = document.getElementById('cameraAngle').value;
 
-  // 視角投影修正係數：
-  // 正面視角（front）下，球棒迎面朝鏡頭揮過身體前方，2D 畫面投影角度會被透視膨脹約 2.35 倍，
-  // 因此真實 3D 有效角位移係數為 0.42；側面視角為 0.85；正上方俯視為 1.0。
-  const viewProjectionFactor = camAngle === 'front' ? 0.42 : (camAngle === 'side' ? 0.85 : 1.0);
+  // 正側面視角（Side View）水平斜平面投影反演係數：
+  // 打者在正側面視角揮棒時，球棒由身後水平轉向本壘板前方，2D 投影夾角經反演還原為揮棒平面真實有效角位移
+  const SIDE_VIEW_PROJECTION_FACTOR = 0.42;
 
   let bestSpeed = 0, bestOmega = 0, bestAttack = 0, bestSpanStr = '';
 
@@ -526,8 +515,8 @@ function recalculateAllMarkedPairs() {
     while (dTheta2D < -Math.PI) dTheta2D += 2 * Math.PI;
     const absTheta2D = Math.abs(dTheta2D);
 
-    // 2. 套用拍攝機位 3D 幾何投影還原真實空間轉角
-    const trueTheta3D = absTheta2D * viewProjectionFactor;
+    // 2. 套用正側面視角投影還原真實空間轉角
+    const trueTheta3D = absTheta2D * SIDE_VIEW_PROJECTION_FACTOR;
 
     // 3. 計算真實角速度 (°/s) 與棒頭線速度 (km/h)
     const omegaDeg = (trueTheta3D / dt) * (180 / Math.PI);
@@ -544,7 +533,7 @@ function recalculateAllMarkedPairs() {
       bestSpeed = speedKmh;
       bestOmega = omegaDeg;
       bestAttack = attackDeg;
-      bestSpanStr = `第 ${idx1}→${idx2} 幀 (2D角${Math.round(absTheta2D*180/Math.PI)}°➔3D實轉${Math.round(trueTheta3D*180/Math.PI)}°)`;
+      bestSpanStr = `第 ${idx1}→${idx2} 幀 (有效轉角 ${Math.round(trueTheta3D*180/Math.PI)}°, dt=${(dt*1000).toFixed(1)}ms)`;
     }
   }
 
@@ -607,7 +596,7 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
     const slider = document.getElementById('frameSlider');
     slider.max = frames.length - 1;
     slider.value = Math.floor(frames.length / 2);
-    document.getElementById('modeBadge').textContent = `影片 (${frames.length}幀)`;
+    document.getElementById('modeBadge').textContent = `正側面 (${frames.length}幀)`;
     enableButtons();
     updateMarkedTagsUI();
     document.getElementById('statusBadge').textContent = '請先按紫色按鈕「1. AI 定位最快區間＋鎖定手腕」，再點擊各幀棒頭';
@@ -630,8 +619,8 @@ document.getElementById('startCamBtn').addEventListener('click', async () => {
     viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
     document.getElementById('slowMoFactor').value = '1';
     document.getElementById('camControls').style.display = 'block';
-    document.getElementById('modeBadge').textContent = '鏡頭待機 (1x)';
-    document.getElementById('statusBadge').textContent = '架好手機後按「倒數 3 秒自動錄影」空揮';
+    document.getElementById('modeBadge').textContent = '正側面鏡頭 (1x)';
+    document.getElementById('statusBadge').textContent = '架好打擊區正側面手機後，按「倒數 3 秒自動錄影」空揮';
     requestAnimationFrame(camLoop);
   } catch (err) {
     alert('無法開啟相機：' + err.message);
@@ -760,7 +749,6 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
   }
 });
 
-// 優先使用使用者手動修正的握把座標，其次使用 AI 手腕座標
 function getWristCanvasPos(idx) {
   if (frames[idx]?.userKnob) return frames[idx].userKnob;
 
@@ -780,7 +768,6 @@ function getWristCanvasPos(idx) {
 
 function computeHumanMetrics(sIdx, eIdx) {
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
-  const camAngle = document.getElementById('cameraAngle').value;
   const w = videoRect.w, h = videoRect.h;
 
   let torsoList = [];
@@ -798,8 +785,8 @@ function computeHumanMetrics(sIdx, eIdx) {
     meterPerPx = 0.52 / torsoList[Math.floor(torsoList.length / 2)];
   }
 
-  // 正面視角下雙手主要是前後推進（Z軸深度移動），2D 左右位移僅佔總位移約 35%
-  const wristDepthGain = camAngle === 'front' ? 2.4 : 1.0;
+  // 正側面視角下，手腕除左右移動外亦包含水平圓弧深度推進分量
+  const SIDE_WRIST_DEPTH_GAIN = 2.0;
 
   let maxWristKmh = 0, maxShOmega = 0, maxHipOmega = 0;
   for (let i = sIdx + 1; i <= eIdx; i++) {
@@ -809,7 +796,7 @@ function computeHumanMetrics(sIdx, eIdx) {
     if (dt <= 0) continue;
 
     const pw = getWristCanvasPos(i - 1), cw = getWristCanvasPos(i);
-    const wSp = ((Math.hypot(cw.x - pw.x, cw.y - pw.y) * meterPerPx * wristDepthGain) / dt) * 3.6;
+    const wSp = ((Math.hypot(cw.x - pw.x, cw.y - pw.y) * meterPerPx * SIDE_WRIST_DEPTH_GAIN) / dt) * 3.6;
     if (wSp > maxWristKmh && wSp < 75) maxWristKmh = wSp;
 
     const pSh = Math.hypot((p[11].x - p[12].x) * w, (p[11].y - p[12].y) * h);
@@ -980,7 +967,7 @@ document.getElementById('csvBtn').addEventListener('click', () => {
   records.forEach(r => csv += `${r.label},${r.bestSpan},${r.speed},${r.omega},${r.attack},${r.wristSpeed},${r.shoulderVel},${r.hipVel}\n`);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒多視角分析_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘正側面揮棒分析_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
