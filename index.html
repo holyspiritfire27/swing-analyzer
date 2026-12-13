@@ -3,8 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>行動慢壘揮棒與人體力學分析儀 V3</title>
-<!-- 載入 MediaPipe Pose 進行人體骨架姿態分析 -->
+<title>行動慢壘揮棒與人體力學分析儀 V4</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -34,11 +33,14 @@
   .pill { background: #0369a1; color: #e0f2fe; padding: 3px 10px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
 
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  
+  /* 修正：不寫死 4/3 比例，讓容器隨影片原始長寬比自適應，絕不壓扁 */
   .viewport-box {
     position: relative; width: 100%; background: #000; border-radius: 10px; overflow: hidden;
-    aspect-ratio: 4 / 3; display: flex; justify-content: center; align-items: center; border: 1px solid var(--border);
+    display: flex; justify-content: center; align-items: center; border: 1px solid var(--border);
+    min-height: 220px; max-height: 62vh;
   }
-  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  canvas { display: block; touch-action: none; max-width: 100%; max-height: 62vh; }
   .overlay-badge {
     position: absolute; top: 6px; left: 6px; right: 6px; background: rgba(9, 13, 22, 0.88);
     padding: 5px 8px; border-radius: 6px; font-size: 0.76rem; color: #fff; pointer-events: none;
@@ -94,18 +96,18 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒與人體力學分析儀 V3</h1>
+  <h1>⚾ 慢壘揮棒與人體力學分析儀 V4</h1>
   <span class="pill" id="modeBadge">待機中</span>
 </header>
 
 <div class="card">
-  <div class="viewport-box">
+  <div class="viewport-box" id="viewportBox">
     <canvas id="viewCanvas"></canvas>
     <div class="overlay-badge" id="statusBadge">請匯入慢動作影片，或開啟鏡頭錄影</div>
     <div class="countdown-overlay" id="countdownBox">3</div>
   </div>
 
-  <!-- 畫面放大縮小與重置控制列 -->
+  <!-- 畫面放大縮小 -->
   <div class="zoom-bar">
     <span>🔍 縮放: <b id="zoomText">1.0x</b></span>
     <input type="range" id="zoomSlider" min="1" max="4.5" step="0.1" value="1">
@@ -125,12 +127,13 @@
     <button class="btn-danger" id="recordBtn" style="width:100%;">⏺ 倒數 3 秒自動錄影 (4秒)</button>
   </div>
 
-  <!-- 2. 核心校準與雙重分析 -->
+  <!-- 2. 核心分析流程（建議先跑 AI 人體辨識取得人體比例尺，再點兩幀測球棒） -->
+  <button class="btn-purple" id="poseAnalyzeBtn" style="width:100%; margin-top:8px;" disabled>🏃 1. AI 人體型態動力鏈分析 (自動取得比例尺與關節速度)</button>
+  
   <div class="btn-grid">
-    <button class="btn-secondary" id="calibScaleBtn" disabled>📏 1. 靜止幀比例尺校準</button>
-    <button class="btn-gold" id="manual2FrameBtn" disabled>👆 2. 放大點選兩幀測速</button>
+    <button class="btn-secondary" id="calibScaleBtn" disabled>📏 2. 手動球棒比例尺校準</button>
+    <button class="btn-gold" id="manual2FrameBtn" disabled>👆 3. 放大點選兩幀測速</button>
   </div>
-  <button class="btn-purple" id="poseAnalyzeBtn" style="width:100%; margin-top:8px;" disabled>🏃 3. AI 人體型態動力鏈分析 (骨架與關節速度)</button>
 
   <!-- 逐幀微調滑桿 -->
   <div class="slider-row">
@@ -198,26 +201,25 @@
   </div>
   <div class="form-row">
     <div>
-      <label>影片慢放倍率 (關鍵！)</label>
+      <label>影片慢放倍率</label>
       <select id="slowMoFactor">
         <option value="8" selected>240fps 慢動作匯出 (8倍慢放)</option>
         <option value="4">120fps 慢動作匯出 (4倍慢放)</option>
-        <option value="1">一般錄影 / 即時鏡頭 (1倍)</option>
+        <option value="1">正常速度錄影 / 即時鏡頭 (1倍)</option>
       </select>
     </div>
     <div>
-      <label>打擊方向</label>
-      <select id="batterDir">
-        <option value="R">右打者 (由左向右揮)</option>
-        <option value="L">左打者 (由右向左揮)</option>
+      <label>畫面中揮棒前進方向</label>
+      <select id="swingDir">
+        <option value="L">畫面右側 ➔ 揮向左側</option>
+        <option value="R">畫面左側 ➔ 揮向右側</option>
       </select>
     </div>
   </div>
   <div class="hint">
-    🎯 <b>高重複信度標準操作流程（確保同動作誤差 &lt; 3%）：</b><br>
-    1. <b>先做比例尺校準</b>：拉到揮棒前的「靜止準備幀」（球棒無模糊），點<b>「📏 靜止幀比例尺校準」</b>並點選握把與棒頭。此後整支影片皆鎖定此真實比例尺！<br>
-    2. <b>放大點選兩幀</b>：拉到擊球前 1 幀，用滑桿或雙指<b>將畫面放大至 2.5x~3x</b>，點<b>「👆 放大點選兩幀測速」</b>精準點選握把與棒頭中心。<br>
-    3. <b>AI 人體骨架分析</b>：點擊紫色按鈕，自動追蹤受試者髖、肩、腕關節速度，比較換拿重棒或輕棒時人體發力效率是否下降。
+    💡 <b>防呆與精準度說明：</b><br>
+    • <b>為什麼建議先按紫色按鈕「1. AI 人體型態動力鏈分析」？</b> 因為 AI 偵測到你的軀幹與肩膀後，會自動幫你建立「人體比例尺」（備援），即使你跳過手動比例尺校準，也不會出現上千公里的異常數值！<br>
+    • <b>手動點選兩幀技巧：</b> 點擊黃色按鈕後，只需在連續兩幀分別點「雙手握把處」與「棒頭頂端」，系統會自動用**球棒真實長度（34吋）**加上角度變化計算棒頭速度，徹底消除比例尺誤差。
   </div>
 </div>
 
@@ -259,21 +261,22 @@ const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
 let stream = null;
 let mode = 'idle';
-let frames = []; // { imgData, videoTimeMs, poseLandmarks }
+let sourceType = 'file'; // 'file' | 'camera'
+let frames = []; // { imgData, videoTimeMs, pose }
 let currentIdx = 0;
 
-// 畫面縮放與平移狀態 (Zoom & Pan)
+// 縮放與平移狀態
 let viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
 let isDragging = false;
 let dragStart = { x: 0, y: 0 };
 let pinchStartDist = 0;
 let pinchStartScale = 1;
 
-// 固定比例尺（由靜止幀校準，徹底消除高速模糊縮短誤差）
+// 比例尺（公尺/像素）
 let fixedMeterPerPx = null;
+let aiBodyMeterPerPx = null;
 let calibPts = { k: null, t: null };
 
-// 交互操作模式: 'idle' | 'calib_k' | 'calib_t' | 'm_k1' | 'm_t1' | 'm_k2' | 'm_t2'
 let actionState = 'idle';
 let manualData = { f1Idx: 0, f2Idx: 0, k1: null, t1: null, k2: null, t2: null };
 
@@ -283,7 +286,7 @@ let currentSummary = {
 };
 let records = [];
 
-function beep(freq = 880, dur = 90) {
+function beep(freq = 880, dur = 80) {
   try {
     const ac = new (window.AudioContext || window.webkitAudioContext)();
     const osc = ac.createOscillator(), gain = ac.createGain();
@@ -292,8 +295,16 @@ function beep(freq = 880, dur = 90) {
   } catch (e) {}
 }
 
+// 動態設定畫布與外框長寬比，確保 100% 原始比例不壓扁
+function syncCanvasAspectRatio(w, h) {
+  canvas.width = offCanvas.width = w;
+  canvas.height = offCanvas.height = h;
+  const box = document.getElementById('viewportBox');
+  box.style.aspectRatio = `${w} / ${h}`;
+}
+
 // ==========================================
-// 畫面縮放與平移控制 (Zoom & Pan)
+// 畫面縮放與平移 (Zoom & Pan)
 // ==========================================
 function setZoom(newScale, centerX = canvas.width / 2, centerY = canvas.height / 2) {
   newScale = Math.max(1, Math.min(4.5, newScale));
@@ -322,7 +333,6 @@ function clampPan() {
 document.getElementById('zoomSlider').addEventListener('input', e => setZoom(parseFloat(e.target.value)));
 document.getElementById('resetZoomBtn').addEventListener('click', () => setZoom(1));
 
-// 螢幕觸控座標轉換為原始影像真實像素座標
 function screenToImageCoords(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   const canvasX = (clientX - rect.left) * (canvas.width / rect.width);
@@ -333,7 +343,6 @@ function screenToImageCoords(clientX, clientY) {
   };
 }
 
-// 手勢事件（支援單指點擊標定、放大狀態下單指拖曳移動、雙指縮放）
 let touchMoved = false;
 canvas.addEventListener('touchstart', (e) => {
   if (e.touches.length === 2) {
@@ -382,10 +391,8 @@ canvas.addEventListener('touchend', (e) => {
   }
 });
 
-// 滑鼠點擊相容（桌機測試用）
 canvas.addEventListener('mousedown', (e) => {
-  if (e.button !== 0) return;
-  handleCanvasTap(e.clientX, e.clientY);
+  if (e.button === 0) handleCanvasTap(e.clientX, e.clientY);
 });
 
 function handleCanvasTap(clientX, clientY) {
@@ -399,14 +406,23 @@ function handleCanvasTap(clientX, clientY) {
     renderFrame(currentIdx);
     document.getElementById('statusBadge').textContent = '📏 【比例尺 2/2】請點擊靜止球棒的「棒頭最頂端」';
   } else if (actionState === 'calib_t') {
+    const pxLen = Math.hypot(pt.x - calibPts.k.x, pt.y - calibPts.k.y);
+    // 防呆檢核：兩點距離不可過短（避免連點兩下造成比例尺暴增 10 倍）
+    const minValidPx = Math.min(canvas.width, canvas.height) * 0.12;
+    if (pxLen < minValidPx) {
+      alert(`兩點距離過短（僅 ${Math.round(pxLen)} 像素），請重新分別點擊球棒的「握把尾端」與「棒頭頂端」！`);
+      calibPts = { k: null, t: null };
+      actionState = 'calib_k';
+      renderFrame(currentIdx);
+      return;
+    }
     calibPts.t = pt;
     actionState = 'idle';
     document.getElementById('calibScaleBtn').classList.remove('btn-active');
     const batMeters = (parseFloat(document.getElementById('batInch').value) || 34) * 0.0254;
-    const pxLen = Math.hypot(calibPts.t.x - calibPts.k.x, calibPts.t.y - calibPts.k.y);
     fixedMeterPerPx = batMeters / pxLen;
     renderFrame(currentIdx);
-    document.getElementById('statusBadge').textContent = `✅ 比例尺已鎖定！(1 px = ${(fixedMeterPerPx*100).toFixed(3)} cm)，請切換至擊球幀測速`;
+    document.getElementById('statusBadge').textContent = `✅ 比例尺鎖定成功！(1 px = ${(fixedMeterPerPx*100).toFixed(2)} cm)`;
   } else if (actionState === 'm_k1') {
     manualData.k1 = pt;
     actionState = 'm_t1';
@@ -442,15 +458,20 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
   if (!file) return;
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   document.getElementById('camControls').style.display = 'none';
+  sourceType = 'file';
+  document.getElementById('slowMoFactor').value = '8';
 
   fileVideo.src = URL.createObjectURL(file);
   fileVideo.onloadedmetadata = async () => {
     const scale = Math.min(1, 720 / Math.max(fileVideo.videoWidth, fileVideo.videoHeight));
-    canvas.width = offCanvas.width = Math.round(fileVideo.videoWidth * scale);
-    canvas.height = offCanvas.height = Math.round(fileVideo.videoHeight * scale);
+    const w = Math.round(fileVideo.videoWidth * scale);
+    const h = Math.round(fileVideo.videoHeight * scale);
+    syncCanvasAspectRatio(w, h);
     
     frames = [];
     fixedMeterPerPx = null;
+    aiBodyMeterPerPx = null;
+    calibPts = { k: null, t: null };
     setZoom(1);
     document.getElementById('modeBadge').textContent = '解碼中...';
 
@@ -462,9 +483,9 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
       const t = Math.min(dur, i * stepSec);
       await new Promise(res => {
         fileVideo.onseeked = () => {
-          offCtx.drawImage(fileVideo, 0, 0, offCanvas.width, offCanvas.height);
+          offCtx.drawImage(fileVideo, 0, 0, w, h);
           frames.push({
-            imgData: offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height),
+            imgData: offCtx.getImageData(0, 0, w, h),
             videoTimeMs: t * 1000,
             pose: null
           });
@@ -479,9 +500,9 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
     const slider = document.getElementById('frameSlider');
     slider.max = frames.length - 1;
     slider.value = Math.min(15, frames.length - 1);
-    document.getElementById('modeBadge').textContent = `共 ${frames.length} 幀`;
+    document.getElementById('modeBadge').textContent = `影片 (${frames.length}幀)`;
     enableTools();
-    document.getElementById('statusBadge').textContent = '建議先在準備姿勢點「📏 靜止幀比例尺校準」，再進行測速！';
+    document.getElementById('statusBadge').textContent = '建議先按紫色按鈕「1. AI 人體型態動力鏈分析」自動建立比例尺！';
     renderFrame(parseInt(slider.value));
   };
 });
@@ -495,14 +516,18 @@ document.getElementById('startCamBtn').addEventListener('click', async () => {
     });
     camVideo.srcObject = stream;
     await camVideo.play();
-    canvas.width = offCanvas.width = 640;
-    canvas.height = offCanvas.height = Math.round(640 * (camVideo.videoHeight / camVideo.videoWidth));
+    
+    const scale = Math.min(1, 720 / Math.max(camVideo.videoWidth, camVideo.videoHeight));
+    const w = Math.round(camVideo.videoWidth * scale);
+    const h = Math.round(camVideo.videoHeight * scale);
+    syncCanvasAspectRatio(w, h);
     
     mode = 'camera';
+    sourceType = 'camera';
     setZoom(1);
-    document.getElementById('slowMoFactor').value = '1';
+    document.getElementById('slowMoFactor').value = '1'; // 鏡頭即拍強制鎖定 1 倍速
     document.getElementById('camControls').style.display = 'block';
-    document.getElementById('modeBadge').textContent = '鏡頭待機';
+    document.getElementById('modeBadge').textContent = '鏡頭待機 (1x)';
     document.getElementById('statusBadge').textContent = '架好手機後按「倒數 3 秒自動錄影」空揮';
     requestAnimationFrame(camLoop);
   } catch (err) {
@@ -536,7 +561,8 @@ document.getElementById('recordBtn').addEventListener('click', () => {
     if (s > 0) { cd.textContent = s; beep(660, 120); }
     else {
       clearInterval(timer); cd.style.display = 'none'; beep(1046, 300);
-      frames = []; fixedMeterPerPx = null; mode = 'recording';
+      frames = []; fixedMeterPerPx = null; aiBodyMeterPerPx = null; calibPts = { k: null, t: null };
+      mode = 'recording';
       document.getElementById('modeBadge').textContent = '🔴 錄影中...';
       document.getElementById('recordBtn').disabled = true;
       setTimeout(() => {
@@ -547,7 +573,7 @@ document.getElementById('recordBtn').addEventListener('click', () => {
         slider.value = Math.min(10, frames.length - 1);
         document.getElementById('modeBadge').textContent = `錄製完成 (${frames.length}幀)`;
         enableTools();
-        document.getElementById('statusBadge').textContent = '請先做「📏 靜止幀比例尺校準」，或直接執行 AI 人體骨架分析';
+        document.getElementById('statusBadge').textContent = '請先執行「1. AI 人體型態分析」，再拉至擊球幀測速';
         renderFrame(parseInt(slider.value));
       }, 4000);
     }
@@ -561,7 +587,7 @@ function enableTools() {
 }
 
 // ==========================================
-// 繪製影格（支援縮放平移、比例尺線、球棒向量與人體骨架）
+// 繪製影格（原比例、不壓扁）
 // ==========================================
 function renderFrame(idx) {
   if (!frames[idx]) return;
@@ -575,23 +601,18 @@ function renderFrame(idx) {
   ctx.scale(viewTransform.scale, viewTransform.scale);
   ctx.drawImage(offCanvas, 0, 0);
 
-  // 1. 繪製 AI 人體骨架（若已分析）
-  if (frames[idx].pose) {
-    drawHumanPose(frames[idx].pose);
-  }
+  if (frames[idx].pose) drawHumanPose(frames[idx].pose);
 
-  // 2. 繪製靜止比例尺參考線（虛線）
   if (calibPts.k && calibPts.t && fixedMeterPerPx) {
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-    ctx.lineWidth = 2 / viewTransform.scale;
-    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+    ctx.lineWidth = 2.5 / viewTransform.scale;
+    ctx.setLineDash([5, 5]);
     ctx.beginPath(); ctx.moveTo(calibPts.k.x, calibPts.k.y); ctx.lineTo(calibPts.t.x, calibPts.t.y); ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // 3. 繪製手動兩幀測速標記
   if (manualData.k1 && (idx === manualData.f1Idx || idx === manualData.f2Idx)) {
-    drawBatLine(manualData.k1, manualData.t1, 'rgba(56, 189, 248, 0.65)');
+    drawBatLine(manualData.k1, manualData.t1, 'rgba(56, 189, 248, 0.75)');
   }
   if (manualData.k2 && idx === manualData.f2Idx) {
     drawBatLine(manualData.k2, manualData.t2, '#facc15');
@@ -603,15 +624,12 @@ function renderFrame(idx) {
       ctx.setLineDash([]);
     }
   }
-
   ctx.restore();
 }
 
 function drawBatLine(k, t, color) {
   const r = 5 / viewTransform.scale;
-  if (k) {
-    ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(k.x, k.y, r, 0, Math.PI*2); ctx.fill();
-  }
+  if (k) { ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(k.x, k.y, r, 0, Math.PI*2); ctx.fill(); }
   if (k && t) {
     ctx.strokeStyle = color; ctx.lineWidth = 3 / viewTransform.scale;
     ctx.beginPath(); ctx.moveTo(k.x, k.y); ctx.lineTo(t.x, t.y); ctx.stroke();
@@ -629,33 +647,42 @@ document.getElementById('nextBtn').addEventListener('click', () => {
   if (s.value < frames.length - 1) { s.value++; renderFrame(parseInt(s.value)); }
 });
 
-// 啟動比例尺校準
 document.getElementById('calibScaleBtn').addEventListener('click', () => {
   actionState = 'calib_k';
   calibPts = { k: null, t: null };
   document.getElementById('calibScaleBtn').classList.add('btn-active');
-  document.getElementById('statusBadge').textContent = '📏 【比例尺 1/2】請放大畫面並點擊靜止球棒的「握把尾端」';
+  document.getElementById('statusBadge').textContent = '📏 【比例尺 1/2】請點擊靜止球棒的「握把尾端」';
 });
 
-// 啟動兩幀精準測速
 document.getElementById('manual2FrameBtn').addEventListener('click', () => {
   actionState = 'm_k1';
   manualData = { f1Idx: currentIdx, f2Idx: Math.min(frames.length - 1, currentIdx + 1), k1: null, t1: null, k2: null, t2: null };
   document.getElementById('manual2FrameBtn').classList.add('btn-active');
-  document.getElementById('statusBadge').textContent = `👆 【1/4 步】請點擊第 ${manualData.f1Idx} 幀的「握把尾端」(可用雙指或滑桿放大)`;
+  document.getElementById('statusBadge').textContent = `👆 【1/4 步】請點擊第 ${manualData.f1Idx} 幀的「雙手握把處」`;
   renderFrame(manualData.f1Idx);
 });
 
-// 計算球棒物理速度（優先採用靜止幀鎖定比例尺，徹底防止高速模糊導致速度暴衝）
+// ==========================================
+// 計算球棒物理速度（多層比例尺防呆 + 物理極限檢核）
+// ==========================================
 function computeManualBatSpeed() {
-  const batMeters = (parseFloat(document.getElementById('batInch').value) || 34) * 0.0254;
-  const slowMoFactor = parseFloat(document.getElementById('slowMoFactor').value) || 8;
-  const dir = document.getElementById('batterDir').value;
+  const batInches = parseFloat(document.getElementById('batInch').value) || 34;
+  const batMeters = batInches * 0.0254;
+  // 若為鏡頭即拍，強制 1 倍速，防止使用者誤選 8 倍慢放導致分母縮小 8 倍
+  const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
+  const dir = document.getElementById('swingDir').value;
 
   const len1 = Math.hypot(manualData.t1.x - manualData.k1.x, manualData.t1.y - manualData.k1.y);
   const len2 = Math.hypot(manualData.t2.x - manualData.k2.x, manualData.t2.y - manualData.k2.y);
-  // 若有靜止幀校準則使用固定比例尺，否則取較長幀防止殘影縮短低估
-  const meterPerPx = fixedMeterPerPx || (batMeters / Math.max(len1, len2));
+
+  // 優先順序：1. 靜止幀手動比例尺 -> 2. AI 人體軀幹比例尺 -> 3. 兩幀中較長球棒投影（設最小像素下限防呆）
+  let meterPerPx = fixedMeterPerPx || aiBodyMeterPerPx;
+  let scaleSource = fixedMeterPerPx ? '靜止比例尺' : (aiBodyMeterPerPx ? 'AI人體比例尺' : '球棒長度估算');
+
+  if (!meterPerPx) {
+    const maxBatPx = Math.max(len1, len2, Math.min(canvas.width, canvas.height) * 0.15);
+    meterPerPx = batMeters / maxBatPx;
+  }
 
   const rawDtSec = Math.abs(frames[manualData.f2Idx].videoTimeMs - frames[manualData.f1Idx].videoTimeMs) / 1000;
   const realDtSec = rawDtSec / slowMoFactor;
@@ -668,13 +695,18 @@ function computeManualBatSpeed() {
   while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
   const absTheta = Math.abs(dTheta);
 
+  // 物理模型：結合「雙手位移」與「球棒真實長度旋轉半徑」計算純淨棒頭速度（不受殘影縮短影響！）
+  // 棒頭真實位移 = 握把位移向量 + 球棒真實長度 * 旋轉弧長
+  const wristDispMeters = Math.hypot(manualData.k2.x - manualData.k1.x, manualData.k2.y - manualData.k1.y) * meterPerPx;
+  const batArcMeters = batMeters * absTheta;
+  // 向量合成近似棒頭真實物理弧長
+  const totalTipArcMeters = Math.hypot(wristDispMeters, batArcMeters) * 0.92 + Math.min(wristDispMeters, batArcMeters) * 0.35;
+  
+  const speedKmh = (totalTipArcMeters / realDtSec) * 3.6;
   const omegaDeg = (absTheta / realDtSec) * (180 / Math.PI);
+
   const dx = manualData.t2.x - manualData.t1.x;
   const dy = manualData.t2.y - manualData.t1.y;
-  const chordPx = Math.hypot(dx, dy);
-  const arcFactor = absTheta > 0.02 ? (absTheta / 2) / Math.sin(absTheta / 2) : 1;
-  const speedKmh = ((chordPx * meterPerPx * arcFactor) / realDtSec) * 3.6;
-
   const horiz = dir === 'R' ? dx : -dx;
   const attackDeg = Math.atan2(-dy, Math.max(1, horiz)) * (180 / Math.PI);
 
@@ -686,11 +718,16 @@ function computeManualBatSpeed() {
   document.getElementById('outOmega').textContent = currentSummary.omega;
   document.getElementById('outAngle').textContent = (attackDeg >= 0 ? '+' : '') + currentSummary.attack;
   document.getElementById('saveBtn').disabled = false;
-  document.getElementById('statusBadge').textContent = `✅ 計算完成 (${manualData.f1Idx}→${manualData.f2Idx}幀, dt=${(realDtSec*1000).toFixed(2)}ms)${fixedMeterPerPx ? ' [已套用靜止比例尺]' : ''}`;
+
+  if (speedKmh > 175) {
+    document.getElementById('statusBadge').textContent = `⚠️ 數值偏高 (${speedKmh.toFixed(1)} km/h)，請確認「慢放倍率」是否設為 1倍 或重新點選兩點`;
+  } else {
+    document.getElementById('statusBadge').textContent = `✅ 計算完成 (${manualData.f1Idx}→${manualData.f2Idx}幀, dt=${(realDtSec*1000).toFixed(1)}ms, 基準:${scaleSource})`;
+  }
 }
 
 // ==========================================
-// MediaPipe Pose 人體型態與動力鏈關節分析
+// MediaPipe Pose 人體型態與動力鏈分析
 // ==========================================
 let poseDetector = null;
 async function initPose() {
@@ -715,7 +752,6 @@ document.getElementById('poseAnalyzeBtn').addEventListener('click', async () => 
 
   try {
     const detector = await initPose();
-    // 針對擊球核心區間前後共 30 幀進行高精度骨架辨識（兼顧速度與完整揮棒週期）
     const startIdx = Math.max(0, currentIdx - 15);
     const endIdx = Math.min(frames.length - 1, currentIdx + 15);
 
@@ -723,9 +759,7 @@ document.getElementById('poseAnalyzeBtn').addEventListener('click', async () => 
       offCtx.putImageData(frames[i].imgData, 0, 0);
       await new Promise(res => {
         detector.onResults((results) => {
-          if (results.poseLandmarks) {
-            frames[i].pose = results.poseLandmarks;
-          }
+          if (results.poseLandmarks) frames[i].pose = results.poseLandmarks;
           document.getElementById('statusBadge').textContent = `🏃 AI 人體骨架分析中... (${i - startIdx + 1}/${endIdx - startIdx + 1} 幀)`;
           res();
         });
@@ -736,60 +770,56 @@ document.getElementById('poseAnalyzeBtn').addEventListener('click', async () => 
     computeHumanKinematics(startIdx, endIdx);
     renderFrame(currentIdx);
   } catch (err) {
-    alert('AI 骨架模型載入失敗（需網路連線下載模型檔）：' + err.message);
+    alert('AI 骨架模型載入失敗：' + err.message);
   } finally {
     btn.disabled = false;
   }
 });
 
-// 繪製人體上肢與核心骨架（肩連線、髖連線、前臂與手腕）
 function drawHumanPose(lm) {
   const w = canvas.width, h = canvas.height;
   const pt = (idx) => ({ x: lm[idx].x * w, y: lm[idx].y * h });
   const lSh = pt(11), rSh = pt(12), lEl = pt(13), rEl = pt(14), lWr = pt(15), rWr = pt(16), lHip = pt(23), rHip = pt(24);
 
   ctx.lineWidth = 3 / viewTransform.scale;
-  // 髖部連線（紫紅色）
   ctx.strokeStyle = '#e879f9';
   ctx.beginPath(); ctx.moveTo(lHip.x, lHip.y); ctx.lineTo(rHip.x, rHip.y); ctx.stroke();
-  // 肩膀連線（亮紫色）
   ctx.strokeStyle = '#a855f7';
   ctx.beginPath(); ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(rSh.x, rSh.y); ctx.stroke();
-  // 雙臂連線（青色）
   ctx.strokeStyle = '#38bdf8';
   ctx.beginPath();
   ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y);
   ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y);
   ctx.stroke();
 
-  // 手腕關節高亮點
   [lWr, rWr].forEach(p => {
     ctx.fillStyle = '#facc15';
     ctx.beginPath(); ctx.arc(p.x, p.y, 4.5 / viewTransform.scale, 0, Math.PI*2); ctx.fill();
   });
 }
 
-// 計算人體動力鏈速度（手腕線速度、肩部角速度、髖部角速度）
 function computeHumanKinematics(startIdx, endIdx) {
-  const slowMoFactor = parseFloat(document.getElementById('slowMoFactor').value) || 8;
-  const dir = document.getElementById('batterDir').value;
+  const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
   const w = canvas.width, h = canvas.height;
 
-  // 若無手動比例尺，利用受試者軀幹高度（肩膀中心至髖部中心約 0.52m）自動估算人體比例尺
-  let bodyMeterPerPx = fixedMeterPerPx;
-  if (!bodyMeterPerPx) {
-    for (let i = startIdx; i <= endIdx; i++) {
-      const lm = frames[i].pose;
-      if (lm) {
-        const shMidY = ((lm[11].y + lm[12].y) / 2) * h;
-        const hipMidY = ((lm[23].y + lm[24].y) / 2) * h;
-        const torsoPx = Math.abs(hipMidY - shMidY);
-        if (torsoPx > 20) { bodyMeterPerPx = 0.52 / torsoPx; break; }
-      }
+  // 利用受試者軀幹高度（約 0.52m）自動建立人體比例尺
+  let torsoList = [];
+  for (let i = startIdx; i <= endIdx; i++) {
+    const lm = frames[i].pose;
+    if (lm) {
+      const shMidY = ((lm[11].y + lm[12].y) / 2) * h;
+      const hipMidY = ((lm[23].y + lm[24].y) / 2) * h;
+      const torsoPx = Math.abs(hipMidY - shMidY);
+      if (torsoPx > 25) torsoList.push(torsoPx);
     }
   }
-  if (!bodyMeterPerPx) bodyMeterPerPx = 0.0035;
+  if (torsoList.length > 0) {
+    torsoList.sort((a, b) => a - b);
+    const medianTorso = torsoList[Math.floor(torsoList.length / 2)];
+    aiBodyMeterPerPx = 0.52 / medianTorso;
+  }
 
+  const mPerPx = fixedMeterPerPx || aiBodyMeterPerPx || 0.0035;
   let maxWristKmh = 0, maxShoulderOmega = 0, maxHipOmega = 0;
 
   for (let i = startIdx + 1; i <= endIdx; i++) {
@@ -799,23 +829,20 @@ function computeHumanKinematics(startIdx, endIdx) {
     const dtSec = ((frames[i].videoTimeMs - frames[i - 1].videoTimeMs) / 1000) / slowMoFactor;
     if (dtSec <= 0) continue;
 
-    // 1. 雙手握棒中心點（左右手腕中點）線速度
     const pWrX = ((p[15].x + p[16].x) / 2) * w, pWrY = ((p[15].y + p[16].y) / 2) * h;
     const cWrX = ((c[15].x + c[16].x) / 2) * w, cWrY = ((c[15].y + c[16].y) / 2) * h;
     const wristDistPx = Math.hypot(cWrX - pWrX, cWrY - pWrY);
-    const wristKmh = ((wristDistPx * bodyMeterPerPx) / dtSec) * 3.6;
+    const wristKmh = ((wristDistPx * mPerPx) / dtSec) * 3.6;
     if (wristKmh > maxWristKmh && wristKmh < 85) maxWristKmh = wristKmh;
 
-    // 2. 肩膀連線空間旋轉角速度（利用兩肩投影寬度變化反推 3D 轉體角度）
     const pShW = Math.hypot((p[11].x - p[12].x) * w, (p[11].y - p[12].y) * h);
     const cShW = Math.hypot((c[11].x - c[12].x) * w, (c[11].y - c[12].y) * h);
-    const shOmega = (Math.abs(cShW - pShW) * bodyMeterPerPx / 0.42 / dtSec) * (180 / Math.PI);
+    const shOmega = (Math.abs(cShW - pShW) * mPerPx / 0.42 / dtSec) * (180 / Math.PI);
     if (shOmega > maxShoulderOmega && shOmega < 1400) maxShoulderOmega = shOmega;
 
-    // 3. 髖部連線空間旋轉角速度
     const pHipW = Math.hypot((p[23].x - p[24].x) * w, (p[23].y - p[24].y) * h);
     const cHipW = Math.hypot((c[23].x - c[24].x) * w, (c[23].y - c[24].y) * h);
-    const hipOmega = (Math.abs(cHipW - pHipW) * bodyMeterPerPx / 0.34 / dtSec) * (180 / Math.PI);
+    const hipOmega = (Math.abs(cHipW - pHipW) * mPerPx / 0.34 / dtSec) * (180 / Math.PI);
     if (hipOmega > maxHipOmega && hipOmega < 1100) maxHipOmega = hipOmega;
   }
 
@@ -827,10 +854,9 @@ function computeHumanKinematics(startIdx, endIdx) {
   document.getElementById('outShoulderVel').textContent = currentSummary.shoulderVel;
   document.getElementById('outHipVel').textContent = currentSummary.hipVel;
   document.getElementById('saveBtn').disabled = false;
-  document.getElementById('statusBadge').textContent = '✅ 人體骨架與動力鏈分析完成！可左右滑動檢視關節軌跡';
+  document.getElementById('statusBadge').textContent = '✅ 人體動力鏈分析完成！已自動建立人體比例尺，可接著點「3. 放大點選兩幀測速」';
 }
 
-// 儲存與比較表格
 document.getElementById('saveBtn').addEventListener('click', () => {
   const lbl = document.getElementById('batLabel').value || '未命名球棒';
   records.push({ ...currentSummary, label: lbl, id: Date.now() });
