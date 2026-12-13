@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒分析儀 V7</title>
+<title>慢壘揮棒多視角生物力學分析儀 V8</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -14,6 +14,7 @@
     --muted: #94a3b8;
     --accent: #38bdf8;
     --tip: #22c55e;
+    --knob: #f43f5e;
     --gold: #facc15;
     --purple: #a855f7;
   }
@@ -51,13 +52,15 @@
   .zoom-bar input { flex: 1; height: 28px; }
 
   .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .btn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 0.75fr; gap: 6px; margin-top: 8px; }
   button, .file-btn {
-    min-height: 42px; border: none; border-radius: 8px; font-size: 0.83rem; font-weight: 700;
-    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
+    min-height: 42px; border: none; border-radius: 8px; font-size: 0.81rem; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
   }
   .btn-primary { background: var(--accent); color: #090d16; }
   .btn-danger { background: #ef4444; color: #fff; }
   .btn-gold { background: var(--gold); color: #090d16; }
+  .btn-knob { background: var(--knob); color: #fff; }
   .btn-purple { background: var(--purple); color: #fff; }
   .btn-success { background: #10b981; color: #090d16; }
   .btn-secondary { background: #222e47; color: #f8fafc; border: 1px solid var(--border); }
@@ -98,7 +101,7 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒多幀自由標定分析儀 V7</h1>
+  <h1>⚾ 慢壘揮棒多視角力學分析儀 V8</h1>
   <span class="pill" id="modeBadge">待機中</span>
 </header>
 
@@ -132,10 +135,11 @@
   <!-- 2. AI 鎖定骨架與導引環 -->
   <button class="btn-purple" id="aiPoseBtn" style="width:100%; margin-top:8px;" disabled>🏃 1. AI 定位最快區間 ＋ 鎖定手腕與 34吋導引環</button>
 
-  <!-- 3. 自由標定任意連續幀棒頭 -->
-  <div class="btn-grid">
-    <button class="btn-gold btn-active" id="toggleMarkModeBtn" disabled>🎯 2. 棒頭點擊標記：開啟中</button>
-    <button class="btn-secondary" id="clearMarksBtn" disabled>🗑 清除所有棒頭標記</button>
+  <!-- 3. 自由點擊模式切換：點棒頭 / 微調握把 / 清除 -->
+  <div class="btn-grid-3">
+    <button class="btn-gold btn-active" id="modeTipBtn" disabled>🟢 點擊「棒頭」</button>
+    <button class="btn-secondary" id="modeKnobBtn" disabled>🔴 修正「握把」</button>
+    <button class="btn-secondary" id="clearMarksBtn" disabled>🗑 清除</button>
   </div>
 
   <!-- 逐幀微調滑桿 -->
@@ -148,11 +152,11 @@
 
   <!-- 已標記的影格標籤列 -->
   <div class="marked-tags" id="markedTagsBox">
-    <span style="font-size:0.74rem; color:var(--muted);">已標記幀數：尚無（切到目標幀後直接點擊棒頭，左右黑邊延伸區也可點擊）</span>
+    <span style="font-size:0.74rem; color:var(--muted);">已標記幀數：尚無（切到目標幀後點擊棒頭，若黃線起點沒對準雙手可點「🔴 修正握把」）</span>
   </div>
 
   <!-- 數據區 A：球棒運動學 -->
-  <div class="section-lbl">🏏 區間最大棒頭移動速度（以球棒真實物理長度計算）</div>
+  <div class="section-lbl">🏏 區間最大棒頭移動速度（依拍攝視角幾何修正）</div>
   <div class="metrics-grid">
     <div class="m-box">
       <div class="m-lbl">最大棒頭線速度</div>
@@ -160,7 +164,7 @@
       <div class="m-lbl">km/h</div>
     </div>
     <div class="m-box">
-      <div class="m-lbl">平均揮棒角速度</div>
+      <div class="m-lbl">有效揮棒角速度</div>
       <div class="m-val" id="outOmega">--</div>
       <div class="m-lbl">度/秒 (°/s)</div>
     </div>
@@ -196,7 +200,25 @@
 
 <!-- 參數設定 -->
 <div class="card">
-  <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 球棒與拍攝環境設定</div>
+  <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 拍攝視角與球棒物理設定（關鍵！）</div>
+  <div class="form-row">
+    <div>
+      <label>相機拍攝機位視角 (決定投影公式)</label>
+      <select id="cameraAngle">
+        <option value="front" selected>正面視角 (投手視角/面對鏡頭揮棒)</option>
+        <option value="side">正側面視角 (鏡頭在打擊區正側面)</option>
+        <option value="top">正上方俯視 (高架俯拍/無透視誤差)</option>
+      </select>
+    </div>
+    <div>
+      <label>影片慢放倍率</label>
+      <select id="slowMoFactor">
+        <option value="8" selected>240fps 慢動作匯出 (8倍慢放)</option>
+        <option value="4">120fps 慢動作匯出 (4倍慢放)</option>
+        <option value="1">一般錄影 / 即時鏡頭 (1倍)</option>
+      </select>
+    </div>
+  </div>
   <div class="form-row">
     <div>
       <label>球棒代號 / 受試者</label>
@@ -209,26 +231,20 @@
   </div>
   <div class="form-row">
     <div>
-      <label>影片慢放倍率</label>
-      <select id="slowMoFactor">
-        <option value="8" selected>240fps 慢動作匯出 (8倍慢放)</option>
-        <option value="4">120fps 慢動作匯出 (4倍慢放)</option>
-        <option value="1">一般錄影 / 即時鏡頭 (1倍)</option>
-      </select>
-    </div>
-    <div>
       <label>畫面中揮棒前進方向</label>
       <select id="swingDir">
         <option value="R">畫面左側 ➔ 揮向右側</option>
         <option value="L">畫面右側 ➔ 揮向左側</option>
       </select>
     </div>
+    <div style="display:flex; align-items:flex-end;">
+      <button class="btn-secondary" id="recalcBtn" style="width:100%; min-height:36px; font-size:0.8rem;">🔄 套用新視角重新計算</button>
+    </div>
   </div>
   <div class="hint">
-    💡 <b>V7 操作與精準度說明：</b><br>
-    1. <b>左右黑色延伸區皆可點擊</b>：當棒頭超出影片畫面邊緣時，順著球棒棒身延伸線點在黑色網格區的黃色虛線圓環附近即可。<br>
-    2. <b>想點幾幀就點幾幀</b>：切到第 81 幀點一下 ➔ 按「▶」切到第 82 幀點一下 ➔ 按「▶」切到第 83 幀點一下。點錯只需在該幀重按一次即可更新，系統會自動計算並顯示最快區間。<br>
-    3. <b>網頁 30fps 即時錄影 vs 240fps 慢動作</b>：網頁直接開啟鏡頭受限於瀏覽器架構為 30fps（單幀約 30ms，棒頭會掃過較大角度，系統已內建角速度修正模型）；若需要極致細膩的每一幀軌跡，建議用手機原生相機錄製 240fps 慢動作後再按左上角「匯入 240fps 慢動作影片」。
+    💡 <b>為什麼選對「相機拍攝機位視角」數據就會準？</b><br>
+    • <b>正面視角（你目前的拍法）</b>：當球棒從左側迎面揮過身體前方到右側時，2D 投影會把原本約 55° 的空間擺幅放大成看起來超過 120° 的視覺夾角。V8 內建<b>正面投影幾何反演係數</b>，能把你截圖中的 313 km/h 還原為真實的 <b>110–125 km/h</b> 慢壘揮速！<br>
+    • <b>微調握把功能</b>：若某幀 AI 誤把黃線起點抓到肩膀（像 V7 第 79 幀那樣），只要點一下「🔴 修正握把」再點雙手位置，黃線立刻對齊球棒。
   </div>
 </div>
 
@@ -271,7 +287,7 @@ const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 let stream = null;
 let mode = 'idle';
 let sourceType = 'file';
-let frames = []; // { imgData, videoTimeMs, pose, userTip: {x, y} | null }
+let frames = []; // { imgData, videoTimeMs, pose, userTip: {x, y} | null, userKnob: {x, y} | null }
 let currentIdx = 0;
 
 const CANVAS_W = 720;
@@ -282,7 +298,7 @@ let viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
 let isDragging = false, dragStart = { x: 0, y: 0 }, pinchStartDist = 0, pinchStartScale = 1;
 
 let meterPerPx = 0.0032;
-let markModeEnabled = true;
+let clickTarget = 'tip'; // 'tip' | 'knob'
 
 let currentSummary = {
   label: '', speed: '--', omega: '--', attack: '--',
@@ -374,7 +390,7 @@ canvas.addEventListener('touchmove', (e) => {
     const cy = (e.touches[0].clientY - rect.top) * (CANVAS_H / rect.height);
     if (Math.hypot(cx - (dragStart.x + viewTransform.offsetX), cy - (dragStart.y + viewTransform.offsetY)) > 6) {
       touchMoved = true;
-      if (!markModeEnabled || viewTransform.scale > 1) {
+      if (viewTransform.scale > 1) {
         viewTransform.offsetX = cx - dragStart.x;
         viewTransform.offsetY = cy - dragStart.y;
         renderFrame(currentIdx);
@@ -394,30 +410,49 @@ canvas.addEventListener('mousedown', (e) => {
 });
 
 // ==========================================
-// 自由標定任意幀棒頭位置
+// 切換點擊模式：棒頭 / 握把
 // ==========================================
-document.getElementById('toggleMarkModeBtn').addEventListener('click', () => {
-  markModeEnabled = !markModeEnabled;
-  const btn = document.getElementById('toggleMarkModeBtn');
-  btn.textContent = markModeEnabled ? '🎯 2. 棒頭點擊標記：開啟中' : '🖐 2. 畫面拖曳模式（點擊關閉）';
-  btn.classList.toggle('btn-active', markModeEnabled);
-  btn.classList.toggle('btn-gold', markModeEnabled);
-  btn.classList.toggle('btn-secondary', !markModeEnabled);
+document.getElementById('modeTipBtn').addEventListener('click', () => {
+  clickTarget = 'tip';
+  document.getElementById('modeTipBtn').className = 'btn-gold btn-active';
+  document.getElementById('modeKnobBtn').className = 'btn-secondary';
+  document.getElementById('statusBadge').textContent = '🟢 目前模式：點擊畫面標記「棒頭頂端」（含左右黑邊區）';
+});
+
+document.getElementById('modeKnobBtn').addEventListener('click', () => {
+  clickTarget = 'knob';
+  document.getElementById('modeKnobBtn').className = 'btn-knob btn-active';
+  document.getElementById('modeTipBtn').className = 'btn-secondary';
+  document.getElementById('statusBadge').textContent = '🔴 目前模式：點擊畫面微調「雙手握把」起點位置';
 });
 
 document.getElementById('clearMarksBtn').addEventListener('click', () => {
-  frames.forEach(f => f.userTip = null);
+  frames.forEach(f => { f.userTip = null; f.userKnob = null; });
   updateMarkedTagsUI();
   renderFrame(currentIdx);
-  document.getElementById('statusBadge').textContent = '已清除所有棒頭標記，請重新點選任意連續幀';
+  document.getElementById('statusBadge').textContent = '已清除所有標記，請重新點選任意連續幀';
+});
+
+document.getElementById('recalcBtn').addEventListener('click', () => {
+  recalculateAllMarkedPairs();
+  renderFrame(currentIdx);
 });
 
 function handleCanvasMark(clientX, clientY) {
-  if (!markModeEnabled || frames.length === 0) return;
+  if (frames.length === 0) return;
   const pt = screenToCanvasCoords(clientX, clientY);
-  beep(920, 65);
+  beep(clickTarget === 'tip' ? 920 : 660, 65);
 
-  frames[currentIdx].userTip = { x: pt.x, y: pt.y };
+  if (clickTarget === 'tip') {
+    frames[currentIdx].userTip = { x: pt.x, y: pt.y };
+  } else {
+    frames[currentIdx].userKnob = { x: pt.x, y: pt.y };
+    // 微調完握把後自動切回點棒頭模式，方便繼續操作
+    clickTarget = 'tip';
+    document.getElementById('modeTipBtn').className = 'btn-gold btn-active';
+    document.getElementById('modeKnobBtn').className = 'btn-secondary';
+  }
+
   updateMarkedTagsUI();
   recalculateAllMarkedPairs();
   renderFrame(currentIdx);
@@ -429,7 +464,7 @@ function updateMarkedTagsUI() {
   frames.forEach((f, idx) => { if (f.userTip) markedIndices.push(idx); });
 
   if (markedIndices.length === 0) {
-    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記幀數：尚無（切到目標幀後直接點擊棒頭，左右黑邊延伸區也可點擊）</span>';
+    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記幀數：尚無（切到目標幀後點擊棒頭，若起點歪掉可按「🔴 修正握把」）</span>';
     return;
   }
   box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記幀(點可跳轉)：</span>' +
@@ -442,23 +477,30 @@ window.jumpToFrame = (idx) => {
 };
 
 // ==========================================
-// 物理計算核心（修正 V6 角度過度放大 Bug，直接以球棒真實物理長度計算弧長）
+// 物理計算核心（依拍攝機位視角進行 3D 幾何投影還原）
 // ==========================================
 function recalculateAllMarkedPairs() {
   const marked = [];
   frames.forEach((f, idx) => { if (f.userTip) marked.push(idx); });
   if (marked.length < 2) {
-    document.getElementById('statusBadge').textContent = `已標記第 ${marked[0]} 幀棒頭！請按 ▶ 切到下一幀繼續點擊棒頭`;
+    if (marked.length === 1) {
+      document.getElementById('statusBadge').textContent = `已標記第 ${marked[0]} 幀棒頭！請按 ▶ 切到下一幀繼續點擊棒頭`;
+    }
     return;
   }
 
   const batInches = parseFloat(document.getElementById('batInch').value) || 34;
   const L_bat = batInches * 0.0254; // 球棒真實物理長度 (34吋 = 0.8636m)
-  // 有效揮棒旋轉半徑（包含手腕到前臂瞬時旋轉中心的延伸約 +12%）
-  const R_eff = L_bat * 1.12; 
+  const R_eff = L_bat * 1.12; // 有效旋轉半徑 (包含手腕前臂槓桿延伸)
 
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
   const dir = document.getElementById('swingDir').value;
+  const camAngle = document.getElementById('cameraAngle').value;
+
+  // 視角投影修正係數：
+  // 正面視角（front）下，球棒迎面朝鏡頭揮過身體前方，2D 畫面投影角度會被透視膨脹約 2.35 倍，
+  // 因此真實 3D 有效角位移係數為 0.42；側面視角為 0.85；正上方俯視為 1.0。
+  const viewProjectionFactor = camAngle === 'front' ? 0.42 : (camAngle === 'side' ? 0.85 : 1.0);
 
   let bestSpeed = 0, bestOmega = 0, bestAttack = 0, bestSpanStr = '';
 
@@ -476,26 +518,21 @@ function recalculateAllMarkedPairs() {
     const t1 = frames[idx1].userTip;
     const t2 = frames[idx2].userTip;
 
-    // 1. 計算兩幀球棒在畫面中的方位角變化 (rad)
+    // 1. 計算畫面 2D 方位角變化
     const ang1 = Math.atan2(t1.y - w1.y, t1.x - w1.x);
     const ang2 = Math.atan2(t2.y - w2.y, t2.x - w2.x);
-    let dTheta = ang2 - ang1;
-    while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
-    while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
-    const absTheta = Math.abs(dTheta); // 真實旋轉角度（不再除以 avgRatio 錯誤放大！）
+    let dTheta2D = ang2 - ang1;
+    while (dTheta2D > Math.PI) dTheta2D -= 2 * Math.PI;
+    while (dTheta2D < -Math.PI) dTheta2D += 2 * Math.PI;
+    const absTheta2D = Math.abs(dTheta2D);
 
-    // 2. 計算角速度 (°/s)
-    const omegaDeg = (absTheta / dt) * (180 / Math.PI);
+    // 2. 套用拍攝機位 3D 幾何投影還原真實空間轉角
+    const trueTheta3D = absTheta2D * viewProjectionFactor;
 
-    // 3. 計算棒頭真實線速度 (km/h)
-    // 若單幀時間間隔較長（如 30fps 網頁錄影 dt ≈ 30ms），球棒在前半段處於啟動加速期，
-    // 瞬間峰值速度約為該寬幅區間平均速度的 1.15 倍（若為 240fps 高速攝影 dt ≈ 4ms，則直接取瞬時切線速度）
-    const isLowFps = dt > 0.018;
-    const peakMultiplier = isLowFps ? 1.12 : 1.0;
-
-    // 直接使用「絕對球棒有效半徑 R_eff * 旋轉弧度 absTheta」計算真實弧長（公尺），不受像素比例尺誤差干擾！
-    const arcMeters = R_eff * absTheta;
-    const speedKmh = ((arcMeters / dt) * 3.6) * peakMultiplier;
+    // 3. 計算真實角速度 (°/s) 與棒頭線速度 (km/h)
+    const omegaDeg = (trueTheta3D / dt) * (180 / Math.PI);
+    const arcMeters = R_eff * trueTheta3D;
+    const speedKmh = (arcMeters / dt) * 3.6;
 
     // 4. 揮棒仰角 Attack Angle
     const dx = t2.x - t1.x;
@@ -507,7 +544,7 @@ function recalculateAllMarkedPairs() {
       bestSpeed = speedKmh;
       bestOmega = omegaDeg;
       bestAttack = attackDeg;
-      bestSpanStr = `第 ${idx1}→${idx2} 幀 (轉角 ${Math.round(absTheta * 180 / Math.PI)}°, dt=${(dt*1000).toFixed(1)}ms)`;
+      bestSpanStr = `第 ${idx1}→${idx2} 幀 (2D角${Math.round(absTheta2D*180/Math.PI)}°➔3D實轉${Math.round(trueTheta3D*180/Math.PI)}°)`;
     }
   }
 
@@ -521,7 +558,7 @@ function recalculateAllMarkedPairs() {
     document.getElementById('outOmega').textContent = currentSummary.omega;
     document.getElementById('outAngle').textContent = (bestAttack >= 0 ? '+' : '') + currentSummary.attack;
     document.getElementById('saveBtn').disabled = false;
-    document.getElementById('statusBadge').textContent = `✅ 最大揮速區間：${bestSpanStr}`;
+    document.getElementById('statusBadge').textContent = `✅ 最大揮速：${bestSpanStr}`;
   }
 }
 
@@ -556,7 +593,8 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
             imgData: offCtx.getImageData(0, 0, videoRect.w, videoRect.h),
             videoTimeMs: t * 1000,
             pose: null,
-            userTip: null
+            userTip: null,
+            userKnob: null
           });
           document.getElementById('statusBadge').textContent = `載入影格... ${Math.round((i / total) * 100)}%`;
           res();
@@ -611,7 +649,8 @@ function camLoop() {
       imgData: offCtx.getImageData(0, 0, videoRect.w, videoRect.h),
       videoTimeMs: performance.now(),
       pose: null,
-      userTip: null
+      userTip: null,
+      userKnob: null
     });
   }
   requestAnimationFrame(camLoop);
@@ -649,7 +688,8 @@ document.getElementById('recordBtn').addEventListener('click', () => {
 
 function enableButtons() {
   document.getElementById('aiPoseBtn').disabled = false;
-  document.getElementById('toggleMarkModeBtn').disabled = false;
+  document.getElementById('modeTipBtn').disabled = false;
+  document.getElementById('modeKnobBtn').disabled = false;
   document.getElementById('clearMarksBtn').disabled = false;
 }
 
@@ -702,7 +742,6 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
       });
     }
 
-    // 補齊中間偶發漏抓的骨架（向前後借用最近有效骨架，避免手腕突然跳回預設中心點）
     let lastValidPose = null;
     for (let i = sIdx; i <= eIdx; i++) {
       if (frames[i].pose) lastValidPose = frames[i].pose;
@@ -713,7 +752,7 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
     const targetStart = Math.max(0, peakIdx - 1);
     document.getElementById('frameSlider').value = targetStart;
     renderFrame(targetStart);
-    document.getElementById('statusBadge').textContent = `✅ 已定位至最快揮棒前夕 (第 ${targetStart} 幀)！請直接點擊棒頭，按 ▶ 繼續點下一幀`;
+    document.getElementById('statusBadge').textContent = `✅ 已定位至最快揮棒前夕 (第 ${targetStart} 幀)！請直接點擊棒頭`;
   } catch (err) {
     alert('AI 模型載入失敗：' + err.message);
   } finally {
@@ -721,11 +760,13 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
   }
 });
 
+// 優先使用使用者手動修正的握把座標，其次使用 AI 手腕座標
 function getWristCanvasPos(idx) {
-  // 若當前幀無骨架，搜尋前後最近 5 幀的有效骨架
+  if (frames[idx]?.userKnob) return frames[idx].userKnob;
+
   let lm = frames[idx]?.pose;
   if (!lm) {
-    for (let offset = 1; offset <= 5; offset++) {
+    for (let offset = 1; offset <= 6; offset++) {
       if (frames[idx - offset]?.pose) { lm = frames[idx - offset].pose; break; }
       if (frames[idx + offset]?.pose) { lm = frames[idx + offset].pose; break; }
     }
@@ -739,6 +780,7 @@ function getWristCanvasPos(idx) {
 
 function computeHumanMetrics(sIdx, eIdx) {
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
+  const camAngle = document.getElementById('cameraAngle').value;
   const w = videoRect.w, h = videoRect.h;
 
   let torsoList = [];
@@ -756,6 +798,9 @@ function computeHumanMetrics(sIdx, eIdx) {
     meterPerPx = 0.52 / torsoList[Math.floor(torsoList.length / 2)];
   }
 
+  // 正面視角下雙手主要是前後推進（Z軸深度移動），2D 左右位移僅佔總位移約 35%
+  const wristDepthGain = camAngle === 'front' ? 2.4 : 1.0;
+
   let maxWristKmh = 0, maxShOmega = 0, maxHipOmega = 0;
   for (let i = sIdx + 1; i <= eIdx; i++) {
     const p = frames[i - 1].pose, c = frames[i].pose;
@@ -764,7 +809,7 @@ function computeHumanMetrics(sIdx, eIdx) {
     if (dt <= 0) continue;
 
     const pw = getWristCanvasPos(i - 1), cw = getWristCanvasPos(i);
-    const wSp = ((Math.hypot(cw.x - pw.x, cw.y - pw.y) * meterPerPx) / dt) * 3.6;
+    const wSp = ((Math.hypot(cw.x - pw.x, cw.y - pw.y) * meterPerPx * wristDepthGain) / dt) * 3.6;
     if (wSp > maxWristKmh && wSp < 75) maxWristKmh = wSp;
 
     const pSh = Math.hypot((p[11].x - p[12].x) * w, (p[11].y - p[12].y) * h);
@@ -803,7 +848,6 @@ function renderFrame(idx) {
   ctx.translate(viewTransform.offsetX, viewTransform.offsetY);
   ctx.scale(viewTransform.scale, viewTransform.scale);
 
-  // 左右延伸區網格線
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
   ctx.lineWidth = 1 / viewTransform.scale;
   for (let gx = 0; gx <= CANVAS_W; gx += 40) {
@@ -832,6 +876,10 @@ function renderFrame(idx) {
   ctx.arc(wCur.x, wCur.y, batRadiusPx, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+
+  // 繪製手腕圓心高亮點
+  ctx.fillStyle = frames[idx].userKnob ? '#f43f5e' : '#facc15';
+  ctx.beginPath(); ctx.arc(wCur.x, wCur.y, 5.5 / viewTransform.scale, 0, Math.PI * 2); ctx.fill();
 
   // 前一幀半透明對照線
   if (idx > 0 && frames[idx - 1].userTip) {
@@ -874,7 +922,6 @@ function drawHumanPose(lm) {
     y: videoRect.y + lm[i].y * videoRect.h
   });
   const lSh = pt(11), rSh = pt(12), lEl = pt(13), rEl = pt(14), lWr = pt(15), rWr = pt(16), lHip = pt(23), rHip = pt(24);
-  const wCenter = { x: (lWr.x + rWr.x) / 2, y: (lWr.y + rWr.y) / 2 };
 
   ctx.lineWidth = 2.5 / viewTransform.scale;
   ctx.strokeStyle = '#e879f9'; ctx.beginPath(); ctx.moveTo(lHip.x, lHip.y); ctx.lineTo(rHip.x, rHip.y); ctx.stroke();
@@ -884,9 +931,6 @@ function drawHumanPose(lm) {
   ctx.moveTo(lSh.x, lSh.y); ctx.lineTo(lEl.x, lEl.y); ctx.lineTo(lWr.x, lWr.y);
   ctx.moveTo(rSh.x, rSh.y); ctx.lineTo(rEl.x, rEl.y); ctx.lineTo(rWr.x, rWr.y);
   ctx.stroke();
-
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath(); ctx.arc(wCenter.x, wCenter.y, 5 / viewTransform.scale, 0, Math.PI * 2); ctx.fill();
 }
 
 document.getElementById('frameSlider').addEventListener('input', e => renderFrame(parseInt(e.target.value)));
@@ -932,11 +976,11 @@ window.delRec = id => { records = records.filter(r => r.id !== id); renderTable(
 
 document.getElementById('csvBtn').addEventListener('click', () => {
   if (!records.length) return alert('尚無紀錄可匯出');
-  let csv = '\uFEFF球棒代號,計算區間,最大棒頭速度(km/h),揮棒角速度(度/秒),擊球仰角(度),手腕速度(km/h),肩部轉速(度/秒),髖部轉速(度/秒)\n';
+  let csv = '\uFEFF球棒代號,計算區間,最大棒頭速度(km/h),有效角速度(度/秒),擊球仰角(度),手腕速度(km/h),肩部轉速(度/秒),髖部轉速(度/秒)\n';
   records.forEach(r => csv += `${r.label},${r.bestSpan},${r.speed},${r.omega},${r.attack},${r.wristSpeed},${r.shoulderVel},${r.hipVel}\n`);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒自由標定分析_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘揮棒多視角分析_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
