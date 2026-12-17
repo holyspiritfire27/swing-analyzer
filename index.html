@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒分析儀 V14 </title>
+<title>慢壘揮棒分析儀 V15 </title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -85,7 +85,7 @@
     background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin-bottom: 6px;
   }
   .interval-card.peak { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.2); }
-  .interval-card.warn { border-color: #ef4444; opacity: 0.78; }
+  .interval-card.warn { border-color: #ef4444; opacity: 0.85; }
   .interval-header { display: flex; justify-content: space-between; font-size: 0.74rem; font-weight: 700; color: var(--gold); margin-bottom: 6px; }
   .metrics-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .metrics-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -118,8 +118,8 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒正側面力學分析儀 V14</h1>
-  <span class="pill" id="modeBadge">平滑穩定 + 異常過濾</span>
+  <h1>⚾ 慢壘揮棒正側面力學分析儀 V15</h1>
+  <span class="pill" id="modeBadge">物理防呆 + 穩定化</span>
 </header>
 
 <div class="card">
@@ -169,11 +169,11 @@
 
   <!-- 已標記的影格標籤列 -->
   <div class="marked-tags" id="markedTagsBox">
-    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個「加速揮擊中」的連續幀，系統會自動過濾隨揮減速異常值</span>
+    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），系統已內建手腕速度異常防呆</span>
   </div>
 
   <!-- 數據區 A：各標記區間完整數據列表 -->
-  <div class="section-lbl">🏏 各標記區間揮棒數據（自動標示 ⚠️ 減速隨揮異常區間）</div>
+  <div class="section-lbl">🏏 各標記區間揮棒數據（已內建手腕極限防呆鉗制）</div>
   <div id="intervalsContainer">
     <div class="interval-card">
       <div class="interval-header"><span>尚無標記區間（請至少標記 2 個連續幀）</span></div>
@@ -240,9 +240,9 @@
     </div>
   </div>
   <div class="hint">
-    💡 <b>為什麼同一動作會跳 70 km/h？V14 已解決：</b><br>
-    1. <b>區間 2 常落入「隨揮停滯期」</b>：當轉角小於 `12°` 或仰角反轉超過 `±50°` 時，代表球棒已揮過最高速進入收尾。V14 會自動標記為 <b>⚠️ 異常/隨揮</b>，不把它混入最高揮速基準。<br>
-    2. <b>降低 30fps 手抖誤差的秘訣</b>：只要點擊標記 <b>2 個距離最遠、棒身最清晰的加速幀</b>（中間可間隔 1 幀），系統就會計算平滑角速度，同一個人連續測 5 次的穩定度會大幅提升！
+    🛡️ <b>V15 修正重點：</b><br>
+    • <b>手腕速度上限防呆</b>：人類全力揮棒手腕推進通常落在 <b>35–48 km/h</b>。若不小心將握把與棒頭點反導致手腕位移異常（> 62 km/h），系統會自動標示 <b>⚠️ 握把位移異常</b> 並將計算上限鉗制在合理範圍，不再暴衝成 200+ km/h！<br>
+    • <b>併幀時間差平滑</b>：自動修正手機瀏覽器偶發小於 `20ms` 的異常短時間差，提升連續測試的穩定性。
   </div>
 </div>
 
@@ -454,6 +454,16 @@ function handleCanvasMark(clientX, clientY) {
   beep(clickTarget === 'knob' ? 680 : 940, 65);
 
   if (clickTarget === 'knob') {
+    // 防呆檢查：若相鄰已標記幀的握把距離過遠（超過畫布寬 25%），提醒使用者確認是否誤點
+    const prevKnob = getNearestManualKnob(currentIdx);
+    if (prevKnob) {
+      const dist = Math.hypot(pt.x - prevKnob.x, pt.y - prevKnob.y);
+      if (dist > CANVAS_W * 0.25) {
+        if (!confirm('偵測到此「握把」位置距離相鄰幀過遠，是否確定要設在這裡？（取消可重新點擊雙手位置）')) {
+          return;
+        }
+      }
+    }
     frames[currentIdx].userKnob = { x: pt.x, y: pt.y };
     setClickTargetMode('tip');
   } else {
@@ -489,7 +499,7 @@ function updateMarkedTagsUI() {
   });
 
   if (tags.length === 0) {
-    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個「加速揮擊中」的連續幀，系統會自動過濾隨揮減速異常值</span>';
+    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），系統已內建手腕速度異常防呆</span>';
     return;
   }
   box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記點(點可跳轉)：</span>' + tags.join('');
@@ -511,7 +521,7 @@ function onFrameChanged(idx) {
 }
 
 // ==========================================
-// V14 計算核心：加入隨揮停滯/異常角度自動過濾
+// V15 物理計算核心：手腕線速度上限防呆鉗制 + 併幀時間差平滑
 // ==========================================
 function recalculateAllMarkedPairs() {
   const completeIndices = [];
@@ -545,8 +555,13 @@ function recalculateAllMarkedPairs() {
     if (idx2 - idx1 > 4) continue;
 
     const rawDt = Math.abs(frames[idx2].videoTimeMs - frames[idx1].videoTimeMs) / 1000;
-    const dt = rawDt / slowMoFactor;
+    let dt = rawDt / slowMoFactor;
     if (dt <= 0) continue;
+
+    // 併幀時間差平滑（避免手機即時鏡頭偶發小於 20ms 的異常短 dt 放大所有速度）
+    if (sourceType === 'camera' && dt < 0.022) {
+      dt = 0.022;
+    }
 
     const k1 = frames[idx1].userKnob;
     const t1 = frames[idx1].userTip;
@@ -568,19 +583,23 @@ function recalculateAllMarkedPairs() {
     const knobDx = (k2.x - k1.x) * meterPerPx;
     const knobDy = (k2.y - k1.y) * meterPerPx;
     const handDispMeters = Math.hypot(knobDx, knobDy) * 1.35;
-    const vHandMs = handDispMeters / dt;
-    const handSpeedKmh = vHandMs * 3.6;
+    const rawHandKmh = (handDispMeters / dt) * 3.6;
 
-    const tipKmh = (vHandMs * 0.75 + (omegaRad * R_tip)) * 3.6;
-    const sweetKmh = (vHandMs * 0.75 + (omegaRad * R_sweet)) * 3.6;
+    // 物理極限防呆：人類揮棒手腕速度不可能超過 62 km/h，若超過則判定為握把誤點異常並鉗制計算值
+    const isHandAnomaly = rawHandKmh > 62;
+    const safeHandKmh = Math.min(rawHandKmh, 48); // 用於總速度合成的安全上限值
+    const vHandMsSafe = safeHandKmh / 3.6;
+
+    const tipKmh = (vHandMsSafe * 0.75 + (omegaRad * R_tip)) * 3.6;
+    const sweetKmh = (vHandMsSafe * 0.75 + (omegaRad * R_sweet)) * 3.6;
 
     const dx = t2.x - t1.x;
     const dy = t2.y - t1.y;
     const horiz = dir === 'R' ? dx : -dx;
     const attackDeg = Math.atan2(-dy, Math.max(1, horiz)) * (180 / Math.PI);
 
-    // 判斷是否為「隨揮減速 / 異常角度」區間
-    const isOutlier = trueDeg < 12 || Math.abs(attackDeg) > 50;
+    const isOutlier = isHandAnomaly || trueDeg < 12 || Math.abs(attackDeg) > 50;
+    const warnMsg = isHandAnomaly ? '⚠️ 握把誤點(已防呆鉗制)' : '⚠️ 隨揮/角度異常';
 
     if (!isOutlier && sweetKmh > peakSweet) peakSweet = sweetKmh;
 
@@ -593,16 +612,17 @@ function recalculateAllMarkedPairs() {
       tipKmh: tipKmh.toFixed(1),
       tipMph: (tipKmh * 0.621371).toFixed(1),
       attack: (attackDeg >= 0 ? '+' : '') + attackDeg.toFixed(1),
-      handSpeedKmh: handSpeedKmh.toFixed(1),
+      handSpeedKmh: rawHandKmh.toFixed(1),
+      isHandAnomaly,
       omegaDeg,
       trueDeg,
       dtMs: (dt * 1000).toFixed(1),
       isOutlier,
+      warnMsg,
       isPeak: false
     });
   }
 
-  // 若全部都被判異常則仍取最高者，否則僅在有效區間中標記峰值
   if (peakSweet === 0 && computedIntervals.length > 0) {
     peakSweet = Math.max(...computedIntervals.map(iv => parseFloat(iv.sweetKmh)));
   }
@@ -617,7 +637,7 @@ function recalculateAllMarkedPairs() {
 
   if (computedIntervals.length > 0) {
     document.getElementById('saveBtn').disabled = false;
-    document.getElementById('statusBadge').textContent = `✅ 已計算 ${computedIntervals.length} 組區間（紅色框為轉角過小/隨揮減速異常區間）`;
+    document.getElementById('statusBadge').textContent = `✅ 已計算 ${computedIntervals.length} 組區間（已啟用手腕速度異常防呆）`;
   }
 }
 
@@ -640,7 +660,7 @@ function renderIntervalsUI() {
   container.innerHTML = computedIntervals.map(iv => `
     <div class="interval-card ${iv.isOutlier ? 'warn' : (iv.isPeak ? 'peak' : '')}">
       <div class="interval-header">
-        <span>📊 區間 ${iv.pairNum}（#${iv.pairNum} ➔ #${iv.pairNum + 1}）${iv.isOutlier ? ' <span style="color:#f87171;">⚠️ 隨揮/角度異常</span>' : (iv.isPeak ? ' 🏆 峰值' : '')}</span>
+        <span>📊 區間 ${iv.pairNum}（#${iv.pairNum} ➔ #${iv.pairNum + 1}）${iv.isOutlier ? ` <span style="color:#f87171;">${iv.warnMsg}</span>` : (iv.isPeak ? ' 🏆 峰值' : '')}</span>
         <span style="color:var(--muted); font-weight:normal;">有效轉角 ${iv.trueDeg}° | dt=${iv.dtMs}ms</span>
       </div>
       <div class="metrics-grid-4">
@@ -661,8 +681,8 @@ function renderIntervalsUI() {
         </div>
         <div class="m-box">
           <div class="m-lbl">手腕推進</div>
-          <div class="m-val body">${iv.handSpeedKmh}</div>
-          <div class="m-lbl">km/h</div>
+          <div class="m-val body" style="${iv.isHandAnomaly ? 'color:#f87171;' : ''}">${iv.handSpeedKmh}</div>
+          <div class="m-lbl">${iv.isHandAnomaly ? '異常過高' : 'km/h'}</div>
         </div>
       </div>
     </div>
@@ -889,7 +909,7 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
 
       const pw = getFallbackWristPos(i - 1), cw = getFallbackWristPos(i);
       const wSp = ((Math.hypot(cw.x - pw.x, cw.y - pw.y) * meterPerPx * 1.45) / dt) * 3.6;
-      if (wSp > maxWristKmh && wSp < 65) maxWristKmh = wSp;
+      if (wSp > maxWristKmh && wSp < 62) maxWristKmh = wSp;
     }
 
     humanMetrics = {
@@ -1045,7 +1065,7 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
       const yPos = 27 + k * 26;
       targetCtx.fillStyle = iv.isOutlier ? '#f87171' : (iv.isPeak ? '#facc15' : '#e2e8f0');
       targetCtx.font = 'bold 16px sans-serif';
-      const tag = iv.isOutlier ? ' [隨揮]' : '';
+      const tag = iv.isOutlier ? ' [異常]' : '';
       const lineText = `區間${iv.pairNum}${tag}: 甜區 ${iv.sweetKmh} km/h (${iv.sweetMph}mph) | 棒頭 ${iv.tipKmh} | 仰角 ${iv.attack}°`;
       targetCtx.fillText(lineText, 185, yPos);
     });
@@ -1302,16 +1322,16 @@ window.delRec = id => {
 document.getElementById('csvBtn').addEventListener('click', () => {
   if (!records.length) return alert('尚無紀錄可匯出');
   const basePeak = records[0].peakSweetKmh;
-  let csv = '\uFEFF實驗組別,球棒代號,球棒長度(吋),拍攝倍率,標記區間編號,是否為隨揮異常,時間差(ms),有效揮棒轉角(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
+  let csv = '\uFEFF實驗組別,球棒代號,球棒長度(吋),拍攝倍率,標記區間編號,是否異常,時間差(ms),有效揮棒轉角(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
   records.forEach((r, idx) => {
     const diff = idx === 0 ? '0.0 (基準)' : (r.peakSweetKmh - basePeak).toFixed(1);
     r.intervals.forEach(iv => {
-      csv += `${idx + 1},${r.label},${r.batInch},${r.slowMo}x,區間 ${iv.pairNum},${iv.isOutlier ? '是(隨揮/角度異常)' : '否(有效加速)'},${iv.dtMs},${iv.trueDeg},${iv.sweetKmh},${iv.sweetMph},${iv.tipKmh},${iv.tipMph},${iv.attack},${iv.handSpeedKmh},${r.human.shoulderVel},${r.human.hipVel},${diff}\n`;
+      csv += `${idx + 1},${r.label},${r.batInch},${r.slowMo}x,區間 ${iv.pairNum},${iv.isOutlier ? iv.warnMsg : '否(有效加速)'},${iv.dtMs},${iv.trueDeg},${iv.sweetKmh},${iv.sweetMph},${iv.tipKmh},${iv.tipMph},${iv.attack},${iv.handSpeedKmh},${r.human.shoulderVel},${r.human.hipVel},${diff}\n`;
     });
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒多區間完整實驗報表_V14_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘揮棒多區間完整實驗報表_V15_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
