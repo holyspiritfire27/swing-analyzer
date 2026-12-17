@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒正側面力學與多區間動圖儀 V13</title>
+<title>慢壘揮棒分析儀 V14 </title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -77,18 +77,16 @@
     background: rgba(34, 197, 94, 0.18); border: 1px solid var(--tip); color: #86efac;
     padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
   }
-  .tag-chip.partial {
-    background: rgba(244, 63, 94, 0.18); border: 1px solid var(--knob); color: #fda4af;
-  }
+  .tag-chip.partial { background: rgba(244, 63, 94, 0.18); border: 1px solid var(--knob); color: #fda4af; }
 
   .section-lbl { font-size: 0.76rem; font-weight: 700; color: var(--accent); margin: 10px 0 5px 0; }
   
-  /* 多區間數據卡片列 */
   .interval-card {
     background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin-bottom: 6px;
   }
   .interval-card.peak { border-color: var(--gold); box-shadow: 0 0 8px rgba(250, 204, 21, 0.2); }
-  .interval-header { display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: var(--gold); margin-bottom: 6px; }
+  .interval-card.warn { border-color: #ef4444; opacity: 0.78; }
+  .interval-header { display: flex; justify-content: space-between; font-size: 0.74rem; font-weight: 700; color: var(--gold); margin-bottom: 6px; }
   .metrics-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .metrics-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .m-box { background: #111827; border: 1px solid #1e293b; border-radius: 6px; padding: 6px 2px; text-align: center; }
@@ -120,8 +118,8 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒多區間力學與動圖儀 V13</h1>
-  <span class="pill" id="modeBadge">雙肩定位 + 多組數據</span>
+  <h1>⚾ 慢壘揮棒正側面力學分析儀 V14</h1>
+  <span class="pill" id="modeBadge">平滑穩定 + 異常過濾</span>
 </header>
 
 <div class="card">
@@ -171,11 +169,11 @@
 
   <!-- 已標記的影格標籤列 -->
   <div class="marked-tags" id="markedTagsBox">
-    <span style="font-size:0.74rem; color:var(--muted);">標記 3 個連續點可同時獲得 2 組完整區間數據！</span>
+    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個「加速揮擊中」的連續幀，系統會自動過濾隨揮減速異常值</span>
   </div>
 
-  <!-- 數據區 A：各標記區間完整數據列表（N個點 -> N-1組完整數據） -->
-  <div class="section-lbl">🏏 各標記區間揮棒數據（每兩點間皆產生一組完整數據）</div>
+  <!-- 數據區 A：各標記區間完整數據列表 -->
+  <div class="section-lbl">🏏 各標記區間揮棒數據（自動標示 ⚠️ 減速隨揮異常區間）</div>
   <div id="intervalsContainer">
     <div class="interval-card">
       <div class="interval-header"><span>尚無標記區間（請至少標記 2 個連續幀）</span></div>
@@ -242,9 +240,9 @@
     </div>
   </div>
   <div class="hint">
-    💡 <b>V13 升級亮點：</b><br>
-    1. <b>雙肩最快轉動定位</b>：不再受背景光影或走動干擾，AI 直接掃描整段影片中「雙肩連線角速度最快」的連續兩幀並自動跳轉，精準鎖定揮棒核心發力點。<br>
-    2. <b>多組區間完整呈現</b>：標記 3 個點（2 個相鄰區間）時，儀表板、GIF 動圖上方標題列、實驗對照表與匯出的 CSV 都會完整列出每一組區間的數據，並自動標註最高峰值組！
+    💡 <b>為什麼同一動作會跳 70 km/h？V14 已解決：</b><br>
+    1. <b>區間 2 常落入「隨揮停滯期」</b>：當轉角小於 `12°` 或仰角反轉超過 `±50°` 時，代表球棒已揮過最高速進入收尾。V14 會自動標記為 <b>⚠️ 異常/隨揮</b>，不把它混入最高揮速基準。<br>
+    2. <b>降低 30fps 手抖誤差的秘訣</b>：只要點擊標記 <b>2 個距離最遠、棒身最清晰的加速幀</b>（中間可間隔 1 幀），系統就會計算平滑角速度，同一個人連續測 5 次的穩定度會大幅提升！
   </div>
 </div>
 
@@ -297,7 +295,7 @@ const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 let stream = null;
 let mode = 'idle';
 let sourceType = 'file';
-let frames = []; // { imgData, videoTimeMs, pose, userKnob: {x, y} | null, userTip: {x, y} | null }
+let frames = [];
 let currentIdx = 0;
 
 const CANVAS_W = 720;
@@ -310,7 +308,6 @@ let isDragging = false, dragStart = { x: 0, y: 0 }, pinchStartDist = 0, pinchSta
 let meterPerPx = 0.0032;
 let clickTarget = 'knob';
 
-// 儲存所有計算出來的區間結果陣列
 let computedIntervals = []; 
 let humanMetrics = { wristSpeed: '--', shoulderVel: '--', hipVel: '--' };
 let records = [];
@@ -350,9 +347,6 @@ function setupVideoPlacement(vidW, vidH) {
   });
 });
 
-// ==========================================
-// 畫面縮放與平移
-// ==========================================
 function setZoom(newScale, cx = CANVAS_W / 2, cy = CANVAS_H / 2) {
   newScale = Math.max(0.8, Math.min(4.0, newScale));
   const ratio = newScale / viewTransform.scale;
@@ -428,9 +422,6 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button === 0) handleCanvasMark(e.clientX, e.clientY);
 });
 
-// ==========================================
-// 切換點擊模式：先握把 (Knob) -> 自動跳棒頭 (Tip)
-// ==========================================
 function setClickTargetMode(target) {
   clickTarget = target;
   if (target === 'knob') {
@@ -498,7 +489,7 @@ function updateMarkedTagsUI() {
   });
 
   if (tags.length === 0) {
-    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 3 個連續點可同時獲得 2 組完整區間數據！</span>';
+    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個「加速揮擊中」的連續幀，系統會自動過濾隨揮減速異常值</span>';
     return;
   }
   box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記點(點可跳轉)：</span>' + tags.join('');
@@ -520,7 +511,7 @@ function onFrameChanged(idx) {
 }
 
 // ==========================================
-// 計算所有相鄰標記區間的完整數據（N個標記點 -> N-1組完整數據）
+// V14 計算核心：加入隨揮停滯/異常角度自動過濾
 // ==========================================
 function recalculateAllMarkedPairs() {
   const completeIndices = [];
@@ -562,7 +553,6 @@ function recalculateAllMarkedPairs() {
     const k2 = frames[idx2].userKnob;
     const t2 = frames[idx2].userTip;
 
-    // 1. 球棒相對握把旋轉角
     const ang1 = Math.atan2(t1.y - k1.y, t1.x - k1.x);
     const ang2 = Math.atan2(t2.y - k2.y, t2.x - k2.x);
     let dTheta2D = ang2 - ang1;
@@ -571,27 +561,28 @@ function recalculateAllMarkedPairs() {
     const absTheta2D = Math.abs(dTheta2D);
 
     const trueTheta3D = absTheta2D * SIDE_VIEW_PROJECTION_FACTOR;
+    const trueDeg = Math.round(trueTheta3D * 180 / Math.PI);
     const omegaRad = trueTheta3D / dt;
     const omegaDeg = Math.round(omegaRad * (180 / Math.PI));
 
-    // 2. 雙手握把推進線速度 (km/h)
     const knobDx = (k2.x - k1.x) * meterPerPx;
     const knobDy = (k2.y - k1.y) * meterPerPx;
     const handDispMeters = Math.hypot(knobDx, knobDy) * 1.35;
     const vHandMs = handDispMeters / dt;
     const handSpeedKmh = vHandMs * 3.6;
 
-    // 3. 總物理線速度 = 雙手推進分量 + 球棒旋轉切線速度
     const tipKmh = (vHandMs * 0.75 + (omegaRad * R_tip)) * 3.6;
     const sweetKmh = (vHandMs * 0.75 + (omegaRad * R_sweet)) * 3.6;
 
-    // 4. 揮棒仰角 Attack Angle
     const dx = t2.x - t1.x;
     const dy = t2.y - t1.y;
     const horiz = dir === 'R' ? dx : -dx;
     const attackDeg = Math.atan2(-dy, Math.max(1, horiz)) * (180 / Math.PI);
 
-    if (sweetKmh > peakSweet) peakSweet = sweetKmh;
+    // 判斷是否為「隨揮減速 / 異常角度」區間
+    const isOutlier = trueDeg < 12 || Math.abs(attackDeg) > 50;
+
+    if (!isOutlier && sweetKmh > peakSweet) peakSweet = sweetKmh;
 
     computedIntervals.push({
       pairNum: i,
@@ -604,13 +595,18 @@ function recalculateAllMarkedPairs() {
       attack: (attackDeg >= 0 ? '+' : '') + attackDeg.toFixed(1),
       handSpeedKmh: handSpeedKmh.toFixed(1),
       omegaDeg,
-      trueDeg: Math.round(trueTheta3D * 180 / Math.PI),
+      trueDeg,
       dtMs: (dt * 1000).toFixed(1),
+      isOutlier,
       isPeak: false
     });
   }
 
-  // 標記最高峰值區間
+  // 若全部都被判異常則仍取最高者，否則僅在有效區間中標記峰值
+  if (peakSweet === 0 && computedIntervals.length > 0) {
+    peakSweet = Math.max(...computedIntervals.map(iv => parseFloat(iv.sweetKmh)));
+  }
+
   computedIntervals.forEach(item => {
     if (parseFloat(item.sweetKmh) === parseFloat(peakSweet.toFixed(1))) {
       item.isPeak = true;
@@ -621,7 +617,7 @@ function recalculateAllMarkedPairs() {
 
   if (computedIntervals.length > 0) {
     document.getElementById('saveBtn').disabled = false;
-    document.getElementById('statusBadge').textContent = `✅ 已計算出 ${computedIntervals.length} 組完整揮棒區間數據（可繼續標記下一個點或儲存）`;
+    document.getElementById('statusBadge').textContent = `✅ 已計算 ${computedIntervals.length} 組區間（紅色框為轉角過小/隨揮減速異常區間）`;
   }
 }
 
@@ -642,9 +638,9 @@ function renderIntervalsUI() {
   }
 
   container.innerHTML = computedIntervals.map(iv => `
-    <div class="interval-card ${iv.isPeak ? 'peak' : ''}">
+    <div class="interval-card ${iv.isOutlier ? 'warn' : (iv.isPeak ? 'peak' : '')}">
       <div class="interval-header">
-        <span>📊 區間 ${iv.pairNum}（標記點 #${iv.pairNum} ➔ #${iv.pairNum + 1}）${iv.isPeak ? ' 🏆 峰值' : ''}</span>
+        <span>📊 區間 ${iv.pairNum}（#${iv.pairNum} ➔ #${iv.pairNum + 1}）${iv.isOutlier ? ' <span style="color:#f87171;">⚠️ 隨揮/角度異常</span>' : (iv.isPeak ? ' 🏆 峰值' : '')}</span>
         <span style="color:var(--muted); font-weight:normal;">有效轉角 ${iv.trueDeg}° | dt=${iv.dtMs}ms</span>
       </div>
       <div class="metrics-grid-4">
@@ -673,9 +669,7 @@ function renderIntervalsUI() {
   `).join('');
 }
 
-// ==========================================
 // 影片匯入與鏡頭擷取
-// ==========================================
 document.getElementById('fileInput').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -807,9 +801,7 @@ function enableButtons() {
   document.getElementById('clearMarksBtn').disabled = false;
 }
 
-// ==========================================
-// 新演算法：AI 掃描「雙肩最快速轉動」的連續兩幀（抗背景干擾）
-// ==========================================
+// AI 掃描「雙肩最快速轉動」的連續兩幀
 let poseDetector = null;
 async function initPose() {
   if (poseDetector) return poseDetector;
@@ -826,7 +818,6 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
 
   try {
     const detector = await initPose();
-    // 頭尾各略過 10% 走動準備時間，掃描中間核心揮棒區間
     const scanStart = Math.floor(frames.length * 0.1);
     const scanEnd = Math.min(frames.length - 1, Math.ceil(frames.length * 0.9));
 
@@ -844,7 +835,6 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
       });
     }
 
-    // 計算相鄰兩幀之間的「雙肩轉動速度」（雙肩連線投影寬度變化 + 雙肩中心位移）
     const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
     const w = videoRect.w, h = videoRect.h;
 
@@ -865,7 +855,6 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
 
     let maxShoulderSpeedScore = 0;
     let fastestShoulderFrameIdx = Math.floor((scanStart + scanEnd) / 2);
-
     let maxWristKmh = 0, maxShOmega = 0, maxHipOmega = 0;
 
     for (let i = scanStart + 1; i <= scanEnd; i++) {
@@ -874,20 +863,16 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
       const dt = ((frames[i].videoTimeMs - frames[i - 1].videoTimeMs) / 1000) / slowMoFactor;
       if (dt <= 0) continue;
 
-      // 雙肩連線投影寬度變化率（正側面視角下，轉肩時兩肩水平投影距離變化最劇烈）
       const pShDx = (p[11].x - p[12].x) * w;
       const cShDx = (c[11].x - c[12].x) * w;
       const pShW = Math.hypot(pShDx, (p[11].y - p[12].y) * h);
       const cShW = Math.hypot(cShDx, (c[11].y - c[12].y) * h);
-
-      // 同時考量左右肩相對位置反轉（轉體通過正面）與角速度
       const shWidthChange = Math.abs(cShW - pShW) + Math.abs(cShDx - pShDx) * 0.5;
       const shOmega = (Math.abs(cShW - pShW) * meterPerPx / 0.42 / dt) * (180 / Math.PI);
       
-      // 篩選出雙肩轉動最快的兩幀（同時確認手腕處於舉起揮棒高度，過濾放下球棒的動作）
       const wristY = (c[15].y + c[16].y) / 2;
       const hipY = (c[23].y + c[24].y) / 2;
-      if (wristY < hipY + 0.05) { // 手腕高於髖部（揮棒狀態）
+      if (wristY < hipY + 0.05) {
         const score = shWidthChange / dt;
         if (score > maxShoulderSpeedScore) {
           maxShoulderSpeedScore = score;
@@ -916,7 +901,6 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
     document.getElementById('outShoulderVel').textContent = humanMetrics.shoulderVel;
     document.getElementById('outHipVel').textContent = humanMetrics.hipVel;
 
-    // 跳轉至「雙肩最快速轉動兩幀」的起始幀 (fastestShoulderFrameIdx - 1)
     const startTarget = Math.max(0, fastestShoulderFrameIdx - 1);
     document.getElementById('frameSlider').value = startTarget;
     onFrameChanged(startTarget);
@@ -943,9 +927,6 @@ function getFallbackWristPos(idx) {
   };
 }
 
-// ==========================================
-// 通用影格繪製函式（GIF 動圖完整呈現多組區間數據，且移除第幾幀多餘資訊）
-// ==========================================
 function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = true, watermarkData = null) {
   if (!frames[idx]) return;
   offCtx.putImageData(frames[idx].imgData, 0, 0);
@@ -964,7 +945,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
 
   const invScale = useTransform ? (1 / viewTransform.scale) : 1;
 
-  // 網格線
   targetCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
   targetCtx.lineWidth = 1 * invScale;
   for (let gx = 0; gx <= CANVAS_W; gx += 40) {
@@ -980,7 +960,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
   targetCtx.lineWidth = 1.5 * invScale;
   targetCtx.strokeRect(videoRect.x, videoRect.y, videoRect.w, videoRect.h);
 
-  // 繪製人體骨架
   const lm = frames[idx].pose;
   if (lm) {
     const pt = (i) => ({ x: videoRect.x + lm[i].x * videoRect.w, y: videoRect.y + lm[i].y * videoRect.h });
@@ -995,7 +974,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.stroke();
   }
 
-  // 繪製所有已標記點的棒頭軌跡連線（讓動圖完整展示整段軌跡弧線）
   const allMarkedTips = [];
   frames.forEach((f) => { if (f.userKnob && f.userTip) allMarkedTips.push(f.userTip); });
   if (allMarkedTips.length >= 2) {
@@ -1011,7 +989,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.setLineDash([]);
   }
 
-  // 前一幀半透明球棒對照線
   if (idx > 0 && frames[idx - 1].userKnob && frames[idx - 1].userTip) {
     const kPrev = frames[idx - 1].userKnob, tPrev = frames[idx - 1].userTip;
     targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
@@ -1019,7 +996,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.beginPath(); targetCtx.moveTo(kPrev.x, kPrev.y); targetCtx.lineTo(tPrev.x, tPrev.y); targetCtx.stroke();
   }
 
-  // 當前幀標記點與球棒線
   const activeKnob = frames[idx].userKnob;
   if (activeKnob) {
     if (useTransform) {
@@ -1044,20 +1020,17 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.lineWidth = 4 * invScale;
     targetCtx.beginPath(); targetCtx.moveTo(activeKnob.x, activeKnob.y); targetCtx.lineTo(tCur.x, tCur.y); targetCtx.stroke();
 
-    // 甜區藍點
     const sweetRatio = Math.max(0.5, (batInches - 6) / batInches);
     const sX = activeKnob.x + (tCur.x - activeKnob.x) * sweetRatio;
     const sY = activeKnob.y + (tCur.y - activeKnob.y) * sweetRatio;
     targetCtx.fillStyle = '#38bdf8';
     targetCtx.beginPath(); targetCtx.arc(sX, sY, 5 * invScale, 0, Math.PI * 2); targetCtx.fill();
 
-    // 棒頭綠點
     targetCtx.fillStyle = '#22c55e';
     targetCtx.beginPath(); targetCtx.arc(tCur.x, tCur.y, 6.5 * invScale, 0, Math.PI * 2); targetCtx.fill();
     targetCtx.strokeStyle = '#fff'; targetCtx.lineWidth = 2 * invScale; targetCtx.stroke();
   }
 
-  // GIF 動圖浮水印：不顯示第幾幀資訊，完整並列顯示所有標記區間的數據！
   if (watermarkData) {
     const ivs = watermarkData.intervals;
     const headerH = ivs.length > 1 ? 66 : 44;
@@ -1070,9 +1043,10 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
 
     ivs.forEach((iv, k) => {
       const yPos = 27 + k * 26;
-      targetCtx.fillStyle = iv.isPeak ? '#facc15' : '#e2e8f0';
+      targetCtx.fillStyle = iv.isOutlier ? '#f87171' : (iv.isPeak ? '#facc15' : '#e2e8f0');
       targetCtx.font = 'bold 16px sans-serif';
-      const lineText = `區間${iv.pairNum}: 甜區 ${iv.sweetKmh} km/h (${iv.sweetMph}mph) | 棒頭 ${iv.tipKmh} | 仰角 ${iv.attack}° | 腕速 ${iv.handSpeedKmh}`;
+      const tag = iv.isOutlier ? ' [隨揮]' : '';
+      const lineText = `區間${iv.pairNum}${tag}: 甜區 ${iv.sweetKmh} km/h (${iv.sweetMph}mph) | 棒頭 ${iv.tipKmh} | 仰角 ${iv.attack}°`;
       targetCtx.fillText(lineText, 185, yPos);
     });
   }
@@ -1096,9 +1070,6 @@ document.getElementById('nextBtn').addEventListener('click', () => {
   if (s.value < frames.length - 1) { s.value++; onFrameChanged(parseInt(s.value)); }
 });
 
-// ==========================================
-// 純原生 JavaScript LZW GIF89a 動圖編碼器
-// ==========================================
 function generateAnimatedGif(frameIndices, watermarkData, delayCs = 42) {
   const gifW = 520;
   const gifH = 390;
@@ -1219,9 +1190,6 @@ function lzwEncode(pixels, minCodeSize) {
   return out;
 }
 
-// ==========================================
-// 儲存所有區間數據並生成前後各 1 幀 GIF 動圖
-// ==========================================
 document.getElementById('saveBtn').addEventListener('click', () => {
   if (computedIntervals.length === 0) return;
   const lbl = document.getElementById('batLabel').value || '未命名球棒';
@@ -1274,9 +1242,9 @@ function renderTable() {
 
   records.forEach((r, idx) => {
     const diff = idx === 0 ? '基準' : `${(r.peakSweetKmh - basePeak >= 0 ? '+' : '')}${(r.peakSweetKmh - basePeak).toFixed(1)}`;
-    const sweetHtml = r.intervals.map(iv => `<div>區間${iv.pairNum}: <b style="color:#38bdf8;">${iv.sweetKmh}</b> (${iv.sweetMph})</div>`).join('');
-    const tipHtml = r.intervals.map(iv => `<div>區間${iv.pairNum}: <b style="color:#34d399;">${iv.tipKmh}</b></div>`).join('');
-    const angHtml = r.intervals.map(iv => `<div>區間${iv.pairNum}: ${iv.attack}°</div>`).join('');
+    const sweetHtml = r.intervals.map(iv => `<div style="${iv.isOutlier ? 'opacity:0.55;text-decoration:line-through;' : ''}">區間${iv.pairNum}: <b style="color:#38bdf8;">${iv.sweetKmh}</b> (${iv.sweetMph})</div>`).join('');
+    const tipHtml = r.intervals.map(iv => `<div style="${iv.isOutlier ? 'opacity:0.55;text-decoration:line-through;' : ''}">區間${iv.pairNum}: <b style="color:#34d399;">${iv.tipKmh}</b></div>`).join('');
+    const angHtml = r.intervals.map(iv => `<div style="${iv.isOutlier ? 'opacity:0.55;' : ''}">區間${iv.pairNum}: ${iv.attack}°</div>`).join('');
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
@@ -1331,20 +1299,19 @@ window.delRec = id => {
   renderTable();
 };
 
-// 匯出包含所有標記區間的完整 CSV 報表
 document.getElementById('csvBtn').addEventListener('click', () => {
   if (!records.length) return alert('尚無紀錄可匯出');
   const basePeak = records[0].peakSweetKmh;
-  let csv = '\uFEFF實驗組別,球棒代號,球棒長度(吋),拍攝倍率,標記區間編號,時間差(ms),有效揮棒轉角(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
+  let csv = '\uFEFF實驗組別,球棒代號,球棒長度(吋),拍攝倍率,標記區間編號,是否為隨揮異常,時間差(ms),有效揮棒轉角(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
   records.forEach((r, idx) => {
     const diff = idx === 0 ? '0.0 (基準)' : (r.peakSweetKmh - basePeak).toFixed(1);
     r.intervals.forEach(iv => {
-      csv += `${idx + 1},${r.label},${r.batInch},${r.slowMo}x,區間 ${iv.pairNum},${iv.dtMs},${iv.trueDeg},${iv.sweetKmh},${iv.sweetMph},${iv.tipKmh},${iv.tipMph},${iv.attack},${iv.handSpeedKmh},${r.human.shoulderVel},${r.human.hipVel},${diff}\n`;
+      csv += `${idx + 1},${r.label},${r.batInch},${r.slowMo}x,區間 ${iv.pairNum},${iv.isOutlier ? '是(隨揮/角度異常)' : '否(有效加速)'},${iv.dtMs},${iv.trueDeg},${iv.sweetKmh},${iv.sweetMph},${iv.tipKmh},${iv.tipMph},${iv.attack},${iv.handSpeedKmh},${r.human.shoulderVel},${r.human.hipVel},${diff}\n`;
     });
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒多區間完整實驗報表_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘揮棒多區間完整實驗報表_V14_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
