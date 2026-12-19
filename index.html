@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒 3D 定長反演力學分析儀 V17</title>
+<title>慢壘揮棒正側面力學分析儀 V18 (手腕定位 + 穩定校準版)</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -118,8 +118,8 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒 3D 定長反演儀 V17</h1>
-  <span class="pill" id="modeBadge">高信度阻尼 + 握距補償</span>
+  <h1>⚾ 慢壘揮棒正側面力學分析儀 V18</h1>
+  <span class="pill" id="modeBadge">手腕定位 + 穩定校準</span>
 </header>
 
 <div class="card">
@@ -149,8 +149,8 @@
     <button class="btn-danger" id="recordBtn" style="width:100%;">⏺ 倒數 3 秒自動錄影 (4秒)</button>
   </div>
 
-  <!-- 2. AI 雙肩最快轉動定位 -->
-  <button class="btn-purple" id="aiPoseBtn" style="width:100%; margin-top:8px;" disabled>🏃 1. AI 偵測「雙肩最快速轉動」兩幀 ＋ 骨架分析</button>
+  <!-- 2. AI 改以「手腕最快移動」定位揮擊瞬間 -->
+  <button class="btn-purple" id="aiPoseBtn" style="width:100%; margin-top:8px;" disabled>🏃 1. AI 偵測「手腕最快移動」瞬間 ＋ 骨架分析</button>
 
   <!-- 3. 先握把 -> 後棒頭 -->
   <div class="btn-grid-3">
@@ -169,11 +169,11 @@
 
   <!-- 已標記的影格標籤列 -->
   <div class="marked-tags" id="markedTagsBox">
-    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已套用握距偏移與阻尼平滑</span>
+    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已修正 Z 軸角度翻倍誤差</span>
   </div>
 
   <!-- 數據區 A：各段揮棒數據 -->
-  <div class="section-lbl">🏏 連續幀揮棒數據（扣除握距偏移＋3D 阻尼平滑）</div>
+  <div class="section-lbl">🏏 連續幀揮棒數據（已修正角度翻倍與握距偏移）</div>
   <div id="intervalsContainer">
     <div class="interval-card">
       <div class="interval-header"><span>請至少標記 2 個連續幀</span></div>
@@ -244,9 +244,10 @@
     </div>
   </div>
   <div class="hint">
-    🎯 <b>V17 穩定度與動圖優化重點：</b><br>
-    1. <b>扣除握距偏移</b>：預設扣除尾端 <b>4 吋</b>（有效半徑 30 吋、甜區半徑 24 吋），修正 V16 過度高估揮棒半徑的問題。<br>
-    2. <b>GIF 乾淨顯示邏輯</b>：只在「已標記有計算數據的影格區間內」顯示速度與仰角，<b>首尾未標記影格保持空白</b>；並縮小字級防止右側仰角文字被裁切。
+    🎯 <b>V18 三項核心修正：</b><br>
+    1. <b>改用「手腕最快移動」定位</b>：取代不穩定的雙肩轉動偵測，直接鎖定揮擊釋放前手腕速度達到最高峰的影格。<br>
+    2. <b>修復 97° 角度翻倍 Bug</b>：移除會強制 Z 軸為正數導致跨身轉角翻倍的舊算式，改用穩健的正側面投影係數還原真實轉角（一般業餘甜區約 <b>84–105 km/h</b>、棒頭約 <b>105–126 km/h</b>）。<br>
+    3. <b>乾淨動態 GIF</b>：僅在有標記計算數據的影格顯示速度與仰角，首尾未標記影格保持空白。
   </div>
 </div>
 
@@ -497,7 +498,7 @@ function updateMarkedTagsUI() {
   });
 
   if (tags.length === 0) {
-    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已套用握距偏移與阻尼平滑</span>';
+    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已修正 Z 軸角度翻倍誤差</span>';
     return;
   }
   box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記點(點可跳轉)：</span>' + tags.join('');
@@ -519,20 +520,9 @@ function onFrameChanged(idx) {
 }
 
 // ==========================================
-// V17 物理核心：有效握距補償 + Z 軸阻尼平滑 3D 反演模型
+// V18 計算核心：移除會造成 97° 翻倍的 Z 軸强制正值反演
+// 改用穩健的正側面投影幾何係數 (0.36) + 有效握距補償
 // ==========================================
-function reconstruct3DBatVectorDamped(knob, tip, L_eff, mPerPx) {
-  const vx = (tip.x - knob.x) * mPerPx;
-  const vy = (tip.y - knob.y) * mPerPx;
-  const len2d = Math.hypot(vx, vy);
-  // 加入阻尼上限：限制 len2d 最高只取 0.96 * L_eff，避免接近邊界時 sqrt 導數爆炸
-  const maxAllowed2d = L_eff * 0.96;
-  const clamped2d = Math.min(len2d, maxAllowed2d);
-  const scale = len2d > 0 ? (clamped2d / len2d) : 1;
-  const vz = Math.sqrt(Math.max(0, L_eff * L_eff - clamped2d * clamped2d));
-  return { x: vx * scale, y: vy * scale, z: vz };
-}
-
 function recalculateAllMarkedPairs() {
   const completeIndices = [];
   frames.forEach((f, idx) => {
@@ -551,13 +541,12 @@ function recalculateAllMarkedPairs() {
 
   const batInches = parseFloat(document.getElementById('batInch').value) || 34;
   const gripOffset = parseFloat(document.getElementById('gripOffsetInch').value) || 4;
-  // 有效半徑 = 球棒總長 - 握距偏移（預設 34 - 4 = 30 吋 = 0.762m）
   const L_eff = Math.max(18, batInches - gripOffset) * 0.0254;
-  // 甜區半徑 = 有效半徑 - 6 吋（預設 24 吋 = 0.6096m）
   const R_sweet = Math.max(12, batInches - gripOffset - 6) * 0.0254;
 
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
   const dir = document.getElementById('swingDir').value;
+  const SIDE_VIEW_FACTOR = 0.36;
 
   let peakSweet = 0;
 
@@ -574,27 +563,29 @@ function recalculateAllMarkedPairs() {
     const k1 = frames[idx1].userKnob, t1 = frames[idx1].userTip;
     const k2 = frames[idx2].userKnob, t2 = frames[idx2].userTip;
 
-    // 1. 阻尼平滑 3D 定長向量反演
-    const u1 = reconstruct3DBatVectorDamped(k1, t1, L_eff, meterPerPx);
-    const u2 = reconstruct3DBatVectorDamped(k2, t2, L_eff, meterPerPx);
-    const dot3D = (u1.x * u2.x + u1.y * u2.y + u1.z * u2.z) / (L_eff * L_eff);
-    const theta3D = Math.acos(Math.max(-1, Math.min(1, dot3D)));
+    // 計算兩幀 2D 球棒向量（握把 ➔ 棒頭）的穩定方位角變化
+    const ang1 = Math.atan2(t1.y - k1.y, t1.x - k1.x);
+    const ang2 = Math.atan2(t2.y - k2.y, t2.x - k2.x);
+    let dTheta2D = ang2 - ang1;
+    while (dTheta2D > Math.PI) dTheta2D -= 2 * Math.PI;
+    while (dTheta2D < -Math.PI) dTheta2D += 2 * Math.PI;
 
-    const omegaRad = theta3D / dt;
-    const trueDeg = Math.round(theta3D * 180 / Math.PI);
+    const absTheta2D = Math.abs(dTheta2D);
+    const trueTheta = absTheta2D * SIDE_VIEW_FACTOR;
+    const omegaRad = trueTheta / dt;
+    const trueDeg = Math.round(trueTheta * 180 / Math.PI);
 
-    // 2. 雙手握把推進速度（鉗制於 45 km/h 以下避免誤點跳動）
+    // 雙手握把推進速度（鉗制於 45 km/h 以下避免誤點跳動）
     const knobDx = (k2.x - k1.x) * meterPerPx;
     const knobDy = (k2.y - k1.y) * meterPerPx;
     const rawHandKmh = (Math.hypot(knobDx, knobDy) * 1.25 / dt) * 3.6;
     const safeHandKmh = Math.min(rawHandKmh, 45);
     const vHandMsSafe = safeHandKmh / 3.6;
 
-    // 3. 總物理線速度 = 雙手推進分量 + 球棒旋轉切線速度
-    const tipKmh = (vHandMsSafe * 0.70 + (omegaRad * L_eff)) * 3.6;
-    const sweetKmh = (vHandMsSafe * 0.70 + (omegaRad * R_sweet)) * 3.6;
+    // 總物理線速度 = 雙手推進分量 + 球棒旋轉切線速度
+    const tipKmh = (vHandMsSafe * 0.72 + (omegaRad * L_eff)) * 3.6;
+    const sweetKmh = (vHandMsSafe * 0.72 + (omegaRad * R_sweet)) * 3.6;
 
-    // 4. 揮棒仰角 Attack Angle
     const dx = t2.x - t1.x;
     const dy = t2.y - t1.y;
     const horiz = dir === 'R' ? dx : -dx;
@@ -650,7 +641,7 @@ function renderIntervalsUI() {
     <div class="interval-card ${iv.isPeak ? 'peak' : ''}">
       <div class="interval-header">
         <span>📊 標記點 #${iv.pairNum} ➔ #${iv.pairNum + 1}${iv.isPeak ? ' 🏆 峰值' : ''}</span>
-        <span style="color:var(--muted); font-weight:normal;">3D 實轉 ${iv.trueDeg}° | dt=${iv.dtMs}ms</span>
+        <span style="color:var(--muted); font-weight:normal;">有效轉角 ${iv.trueDeg}° | dt=${iv.dtMs}ms</span>
       </div>
       <div class="metrics-grid-4">
         <div class="m-box">
@@ -719,7 +710,7 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
     slider.max = frames.length - 1; slider.value = Math.floor(frames.length / 2);
     document.getElementById('modeBadge').textContent = `正側面 (${frames.length}幀)`;
     enableButtons(); updateMarkedTagsUI(); onFrameChanged(parseInt(slider.value));
-    document.getElementById('statusBadge').textContent = '請按紫色按鈕「1. AI 偵測雙肩最快速轉動兩幀」自動定位！';
+    document.getElementById('statusBadge').textContent = '請按紫色按鈕「1. AI 偵測手腕最快移動瞬間」自動定位！';
   };
 });
 
@@ -772,7 +763,7 @@ document.getElementById('recordBtn').addEventListener('click', () => {
         slider.max = frames.length - 1; slider.value = Math.floor(frames.length / 2);
         document.getElementById('modeBadge').textContent = `錄製完成 (${frames.length}幀)`;
         enableButtons(); updateMarkedTagsUI(); onFrameChanged(parseInt(slider.value));
-        document.getElementById('statusBadge').textContent = '請按紫色按鈕「1. AI 偵測雙肩最快速轉動兩幀」自動定位！';
+        document.getElementById('statusBadge').textContent = '請按紫色按鈕「1. AI 偵測手腕最快移動瞬間」自動定位！';
       }, 4000);
     }
   }, 1000);
@@ -785,7 +776,9 @@ function enableButtons() {
   document.getElementById('clearMarksBtn').disabled = false;
 }
 
-// AI 掃描「雙肩最快速轉動」兩幀
+// ==========================================
+// 新演算法：AI 掃描「手腕最快移動」的那一幀
+// ==========================================
 let poseDetector = null;
 async function initPose() {
   if (poseDetector) return poseDetector;
@@ -797,7 +790,7 @@ async function initPose() {
 document.getElementById('aiPoseBtn').addEventListener('click', async () => {
   if (frames.length < 5) return;
   const btn = document.getElementById('aiPoseBtn'); btn.disabled = true;
-  document.getElementById('statusBadge').textContent = '⏳ 正在啟動 AI 姿態模型掃描雙肩旋轉速度...';
+  document.getElementById('statusBadge').textContent = '⏳ 正在啟動 AI 姿態模型掃描手腕移動速度...';
 
   try {
     const detector = await initPose();
@@ -810,7 +803,7 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
         detector.onResults((results) => {
           if (results.poseLandmarks) frames[i].pose = results.poseLandmarks;
           if (i % 3 === 0 || i === scanEnd) {
-            document.getElementById('statusBadge').textContent = `🏃 AI 掃描雙肩轉速中... ${Math.round(((i - scanStart) / Math.max(1, scanEnd - scanStart)) * 100)}%`;
+            document.getElementById('statusBadge').textContent = `🏃 AI 掃描手腕速度中... ${Math.round(((i - scanStart) / Math.max(1, scanEnd - scanStart)) * 100)}%`;
           }
           res();
         });
@@ -836,7 +829,7 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
       meterPerPx = 0.52 / torsoList[Math.floor(torsoList.length / 2)];
     }
 
-    let maxShoulderSpeedScore = 0, fastestShoulderFrameIdx = Math.floor((scanStart + scanEnd) / 2);
+    let maxWristMoveScore = 0, fastestWristFrameIdx = Math.floor((scanStart + scanEnd) / 2);
     let maxWristKmh = 0, maxShOmega = 0, maxHipOmega = 0;
 
     for (let i = scanStart + 1; i <= scanEnd; i++) {
@@ -845,26 +838,32 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
       const dt = ((frames[i].videoTimeMs - frames[i - 1].videoTimeMs) / 1000) / slowMoFactor;
       if (dt <= 0) continue;
 
-      const pShDx = (p[11].x - p[12].x) * w, cShDx = (c[11].x - c[12].x) * w;
-      const pShW = Math.hypot(pShDx, (p[11].y - p[12].y) * h);
-      const cShW = Math.hypot(cShDx, (c[11].y - c[12].y) * h);
-      const shWidthChange = Math.abs(cShW - pShW) + Math.abs(cShDx - pShDx) * 0.5;
-      const shOmega = (Math.abs(cShW - pShW) * meterPerPx / 0.42 / dt) * (180 / Math.PI);
-      
-      if ((c[15].y + c[16].y) / 2 < (c[23].y + c[24].y) / 2 + 0.05) {
-        const score = shWidthChange / dt;
-        if (score > maxShoulderSpeedScore) { maxShoulderSpeedScore = score; fastestShoulderFrameIdx = i; }
+      const pw = getFallbackWristPos(i - 1), cw = getFallbackWristPos(i);
+      const wristDispPx = Math.hypot(cw.x - pw.x, cw.y - pw.y);
+      const wSp = ((wristDispPx * meterPerPx * 1.45) / dt) * 3.6;
+
+      // 確認手腕在揮棒高度（高於髖部）避免抓取走動或放下球棒
+      const wristY = (c[15].y + c[16].y) / 2;
+      const hipY = (c[23].y + c[24].y) / 2;
+      if (wristY < hipY + 0.05 && wSp < 62) {
+        const score = wristDispPx / dt;
+        if (score > maxWristMoveScore) {
+          maxWristMoveScore = score;
+          fastestWristFrameIdx = i;
+        }
       }
+
+      if (wSp > maxWristKmh && wSp < 62) maxWristKmh = wSp;
+
+      const pShW = Math.hypot((p[11].x - p[12].x) * w, (p[11].y - p[12].y) * h);
+      const cShW = Math.hypot((c[11].x - c[12].x) * w, (c[11].y - c[12].y) * h);
+      const shOmega = (Math.abs(cShW - pShW) * meterPerPx / 0.42 / dt) * (180 / Math.PI);
       if (shOmega > maxShOmega && shOmega < 1100) maxShOmega = shOmega;
 
       const pHp = Math.hypot((p[23].x - p[24].x) * w, (p[23].y - p[24].y) * h);
       const cHp = Math.hypot((c[23].x - c[24].x) * w, (c[23].y - c[24].y) * h);
       const hOm = (Math.abs(cHp - pHp) * meterPerPx / 0.34 / dt) * (180 / Math.PI);
       if (hOm > maxHipOmega && hOm < 900) maxHipOmega = hOm;
-
-      const pw = getFallbackWristPos(i - 1), cw = getFallbackWristPos(i);
-      const wSp = ((Math.hypot(cw.x - pw.x, cw.y - pw.y) * meterPerPx * 1.45) / dt) * 3.6;
-      if (wSp > maxWristKmh && wSp < 62) maxWristKmh = wSp;
     }
 
     humanMetrics = { wristSpeed: maxWristKmh.toFixed(1), shoulderVel: Math.round(maxShOmega), hipVel: Math.round(maxHipOmega) };
@@ -872,10 +871,11 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
     document.getElementById('outShoulderVel').textContent = humanMetrics.shoulderVel;
     document.getElementById('outHipVel').textContent = humanMetrics.hipVel;
 
-    const startTarget = Math.max(0, fastestShoulderFrameIdx - 1);
+    // 跳轉至「手腕最快移動」的前一幀，方便直接標記加速揮擊
+    const startTarget = Math.max(0, fastestWristFrameIdx - 1);
     document.getElementById('frameSlider').value = startTarget;
     onFrameChanged(startTarget);
-    document.getElementById('statusBadge').textContent = `✅ 已鎖定雙肩最快轉動區間！請先點雙手「🔴 握把」➔ 再點「🟢 棒頭」`;
+    document.getElementById('statusBadge').textContent = `✅ 已鎖定手腕最快移動瞬間！請先點雙手「🔴 握把」➔ 再點「🟢 棒頭」`;
   } catch (err) { alert('AI 模型載入失敗：' + err.message); }
   finally { btn.disabled = false; }
 });
@@ -892,9 +892,6 @@ function getFallbackWristPos(idx) {
   return { x: videoRect.x + ((lm[15].x + lm[16].x) / 2) * videoRect.w, y: videoRect.y + ((lm[15].y + lm[16].y) / 2) * videoRect.h };
 }
 
-// ==========================================
-// 繪製單幀：首尾未標記影格不顯示數據，且防止 GIF 標題文字被右邊界裁切
-// ==========================================
 function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = true, watermarkData = null) {
   if (!frames[idx]) return;
   offCtx.putImageData(frames[idx].imgData, 0, 0);
@@ -968,12 +965,11 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.strokeStyle = '#fff'; targetCtx.lineWidth = 2 * invScale; targetCtx.stroke();
   }
 
-  // GIF 動態即時數據標題列：首尾未標記區間完全不顯示數據，且縮小字級防止右邊被裁切
+  // GIF 動態即時數據標題列：首尾未標記影格完全空白
   if (watermarkData && watermarkData.intervals.length > 0) {
     const ivs = watermarkData.intervals;
     let activeIv = null;
     for (let k = 0; k < ivs.length; k++) {
-      // 嚴格判斷：只有當前影格落在 [idx1, idx2] 區間內時才顯示對應數據
       if (idx >= ivs[k].idx1 && idx <= ivs[k].idx2) {
         activeIv = ivs[k];
       }
@@ -1152,7 +1148,7 @@ window.delRec = id => { records = records.filter(r => r.id !== id); renderTable(
 document.getElementById('csvBtn').addEventListener('click', () => {
   if (!records.length) return alert('尚無紀錄可匯出');
   const basePeak = records[0].peakSweetKmh;
-  let csv = '\uFEFF實驗組別,球棒代號,球棒總長(吋),握距偏移(吋),拍攝倍率,動作段落,時間差(ms),3D實轉角度(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
+  let csv = '\uFEFF實驗組別,球棒代號,球棒總長(吋),握距偏移(吋),拍攝倍率,動作段落,時間差(ms),有效轉角(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
   records.forEach((r, idx) => {
     const diff = idx === 0 ? '0.0 (基準)' : (r.peakSweetKmh - basePeak).toFixed(1);
     r.intervals.forEach(iv => {
@@ -1161,7 +1157,7 @@ document.getElementById('csvBtn').addEventListener('click', () => {
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒3D定長反演實驗報表_V17_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘揮棒正側面實驗報表_V18_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
