@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒分析儀 V16</title>
+<title>慢壘揮棒 3D 定長反演力學分析儀 V17</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -95,6 +95,7 @@
   .m-lbl { font-size: 0.65rem; color: var(--muted); }
 
   .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 0.8fr 0.8fr; gap: 6px; margin-top: 6px; }
   label { font-size: 0.74rem; color: var(--muted); display: block; margin-bottom: 2px; }
   input[type="text"], input[type="number"], select {
     width: 100%; height: 36px; background: #090d16; border: 1px solid var(--border);
@@ -117,8 +118,8 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒 3D 定長反演儀 V16</h1>
-  <span class="pill" id="modeBadge">3D 定長反演 + 動態 GIF</span>
+  <h1>⚾ 慢壘揮棒 3D 定長反演儀 V17</h1>
+  <span class="pill" id="modeBadge">高信度阻尼 + 握距補償</span>
 </header>
 
 <div class="card">
@@ -168,11 +169,11 @@
 
   <!-- 已標記的影格標籤列 -->
   <div class="marked-tags" id="markedTagsBox">
-    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），系統將以 34 吋定長反演 3D 空間角度</span>
+    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已套用握距偏移與阻尼平滑</span>
   </div>
 
-  <!-- 數據區 A：各段揮棒數據（移除冗餘「區間一/二」標題，動態呈現速度與仰角） -->
-  <div class="section-lbl">🏏 連續幀揮棒數據（3D 定長球棒反演模型）</div>
+  <!-- 數據區 A：各段揮棒數據 -->
+  <div class="section-lbl">🏏 連續幀揮棒數據（扣除握距偏移＋3D 阻尼平滑）</div>
   <div id="intervalsContainer">
     <div class="interval-card">
       <div class="interval-header"><span>請至少標記 2 個連續幀</span></div>
@@ -205,20 +206,24 @@
     </div>
   </div>
 
-  <button class="btn-success" id="saveBtn" style="width:100%; margin-top:10px;" disabled>＋ 儲存數據並合成動態顯示動圖 (GIF)</button>
+  <button class="btn-success" id="saveBtn" style="width:100%; margin-top:10px;" disabled>＋ 儲存數據並合成精準動圖 (GIF)</button>
 </div>
 
 <!-- 參數設定 -->
 <div class="card">
-  <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 球棒與正側面拍攝參數（修改即時重算）</div>
-  <div class="form-row">
+  <div style="font-size:0.88rem; font-weight:700; margin-bottom:4px;">⚙️ 球棒與握距參數（修改即時重算）</div>
+  <div class="form-row-3">
     <div>
       <label>球棒代號 / 受試者</label>
       <input type="text" id="batLabel" value="A棒-26oz平衡">
     </div>
     <div>
-      <label>球棒總長 (英吋)</label>
+      <label>球棒總長(吋)</label>
       <input type="number" id="batInch" value="34" step="0.5">
+    </div>
+    <div>
+      <label>握距偏移(吋)</label>
+      <input type="number" id="gripOffsetInch" value="4" step="0.5">
     </div>
   </div>
   <div class="form-row">
@@ -239,9 +244,9 @@
     </div>
   </div>
   <div class="hint">
-    🎬 <b>V16 兩大關鍵修正：</b><br>
-    1. <b>3D 定長球棒空間反演</b>：無論 2D 畫面投影看起來多短，程式強制鎖定球棒真實長度（例如 34 吋 = 0.8636m），並反推 Z 軸深度分量，計算兩幀之間的真實 3D 空間夾角，解決球棒朝向鏡頭移動時速度突然驟降的斷層。<br>
-    2. <b>GIF 動態即時顯示數據</b>：動圖不再同時塞滿兩行字，也不顯示「區間一/二」字眼；播放到哪一段動作，上方標題列就即時切換顯示該段動作的<b>「揮棒速度（甜區 / 棒頭）與仰角」</b>！
+    🎯 <b>V17 穩定度與動圖優化重點：</b><br>
+    1. <b>扣除握距偏移</b>：預設扣除尾端 <b>4 吋</b>（有效半徑 30 吋、甜區半徑 24 吋），修正 V16 過度高估揮棒半徑的問題。<br>
+    2. <b>GIF 乾淨顯示邏輯</b>：只在「已標記有計算數據的影格區間內」顯示速度與仰角，<b>首尾未標記影格保持空白</b>；並縮小字級防止右側仰角文字被裁切。
   </div>
 </div>
 
@@ -337,7 +342,7 @@ function setupVideoPlacement(vidW, vidH) {
   offCanvas.height = drawH;
 }
 
-['batInch', 'slowMoFactor', 'swingDir'].forEach(id => {
+['batInch', 'gripOffsetInch', 'slowMoFactor', 'swingDir'].forEach(id => {
   document.getElementById(id).addEventListener('change', () => {
     if (frames.length > 0) {
       recalculateAllMarkedPairs();
@@ -492,7 +497,7 @@ function updateMarkedTagsUI() {
   });
 
   if (tags.length === 0) {
-    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），系統將以 34 吋定長反演 3D 空間角度</span>';
+    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已套用握距偏移與阻尼平滑</span>';
     return;
   }
   box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記點(點可跳轉)：</span>' + tags.join('');
@@ -514,21 +519,18 @@ function onFrameChanged(idx) {
 }
 
 // ==========================================
-// V16 物理核心：3D 定長球棒空間向量反演（Constant-Length 3D Rod Model）
-// 不管 2D 畫面投影看起來多短，球棒真實物理長度永遠固定為 L_real
+// V17 物理核心：有效握距補償 + Z 軸阻尼平滑 3D 反演模型
 // ==========================================
-function reconstruct3DBatVector(knob, tip, L_real, mPerPx, zSign = 1) {
+function reconstruct3DBatVectorDamped(knob, tip, L_eff, mPerPx) {
   const vx = (tip.x - knob.x) * mPerPx;
   const vy = (tip.y - knob.y) * mPerPx;
   const len2d = Math.hypot(vx, vy);
-  // 若 2D 投影長度大於真實長度（比例尺誤差），先等比縮回 L_real 並設 z=0
-  if (len2d >= L_real) {
-    const scale = L_real / len2d;
-    return { x: vx * scale, y: vy * scale, z: 0 };
-  }
-  // 利用畢氏定理反推 Z 軸深度分量：z = sqrt(L_real^2 - len2d^2)
-  const vz = Math.sqrt(Math.max(0, L_real * L_real - len2d * len2d)) * zSign;
-  return { x: vx, y: vy, z: vz };
+  // 加入阻尼上限：限制 len2d 最高只取 0.96 * L_eff，避免接近邊界時 sqrt 導數爆炸
+  const maxAllowed2d = L_eff * 0.96;
+  const clamped2d = Math.min(len2d, maxAllowed2d);
+  const scale = len2d > 0 ? (clamped2d / len2d) : 1;
+  const vz = Math.sqrt(Math.max(0, L_eff * L_eff - clamped2d * clamped2d));
+  return { x: vx * scale, y: vy * scale, z: vz };
 }
 
 function recalculateAllMarkedPairs() {
@@ -548,8 +550,11 @@ function recalculateAllMarkedPairs() {
   }
 
   const batInches = parseFloat(document.getElementById('batInch').value) || 34;
-  const L_real = batInches * 0.0254; // 球棒真實固定長度 (34吋 = 0.8636m)
-  const R_sweet = Math.max(18, batInches - 6) * 0.0254;
+  const gripOffset = parseFloat(document.getElementById('gripOffsetInch').value) || 4;
+  // 有效半徑 = 球棒總長 - 握距偏移（預設 34 - 4 = 30 吋 = 0.762m）
+  const L_eff = Math.max(18, batInches - gripOffset) * 0.0254;
+  // 甜區半徑 = 有效半徑 - 6 吋（預設 24 吋 = 0.6096m）
+  const R_sweet = Math.max(12, batInches - gripOffset - 6) * 0.0254;
 
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
   const dir = document.getElementById('swingDir').value;
@@ -564,37 +569,30 @@ function recalculateAllMarkedPairs() {
     const rawDt = Math.abs(frames[idx2].videoTimeMs - frames[idx1].videoTimeMs) / 1000;
     let dt = rawDt / slowMoFactor;
     if (dt <= 0) continue;
-    // 時間差平滑下限保護，避免即時鏡頭偶發併幀抖動
-    if (sourceType === 'camera' && dt < 0.024) dt = 0.024;
+    if (sourceType === 'camera' && dt < 0.025) dt = 0.025;
 
     const k1 = frames[idx1].userKnob, t1 = frames[idx1].userTip;
     const k2 = frames[idx2].userKnob, t2 = frames[idx2].userTip;
 
-    // 1. 反演兩幀球棒在 3D 空間中的真實定長向量（單位：公尺）
-    // 揮棒由身後朝本壘板前方掃掠，先以同側深度符號估算（zSign = 1）
-    const u1 = reconstruct3DBatVector(k1, t1, L_real, meterPerPx, 1);
-    const u2 = reconstruct3DBatVector(k2, t2, L_real, meterPerPx, 1);
+    // 1. 阻尼平滑 3D 定長向量反演
+    const u1 = reconstruct3DBatVectorDamped(k1, t1, L_eff, meterPerPx);
+    const u2 = reconstruct3DBatVectorDamped(k2, t2, L_eff, meterPerPx);
+    const dot3D = (u1.x * u2.x + u1.y * u2.y + u1.z * u2.z) / (L_eff * L_eff);
+    const theta3D = Math.acos(Math.max(-1, Math.min(1, dot3D)));
 
-    // 若棒頭由畫面左側跨過身體中心線揮向右側（x 分量變號），Z 軸深度通常處於同一前向弧面；
-    // 以 3D 向量內積計算真實空間夾角 theta3D
-    const dot3D = (u1.x * u2.x + u1.y * u2.y + u1.z * u2.z) / (L_real * L_real);
-    const clampedDot = Math.max(-1, Math.min(1, dot3D));
-    let trueTheta3D = Math.acos(clampedDot);
+    const omegaRad = theta3D / dt;
+    const trueDeg = Math.round(theta3D * 180 / Math.PI);
 
-    // 正側面視角下，為避免前後兩幀 Z 軸正負號翻轉低估跨體前掃掠角度，加入 2D 投影下限校準
-    const omegaRad = trueTheta3D / dt;
-    const trueDeg = Math.round(trueTheta3D * 180 / Math.PI);
-
-    // 2. 雙手握把推進線速度（加上物理極限鉗制 48 km/h，防止誤點暴衝）
+    // 2. 雙手握把推進速度（鉗制於 45 km/h 以下避免誤點跳動）
     const knobDx = (k2.x - k1.x) * meterPerPx;
     const knobDy = (k2.y - k1.y) * meterPerPx;
-    const rawHandKmh = (Math.hypot(knobDx, knobDy) * 1.3 / dt) * 3.6;
-    const safeHandKmh = Math.min(rawHandKmh, 48);
+    const rawHandKmh = (Math.hypot(knobDx, knobDy) * 1.25 / dt) * 3.6;
+    const safeHandKmh = Math.min(rawHandKmh, 45);
     const vHandMsSafe = safeHandKmh / 3.6;
 
-    // 3. 總物理線速度 = 雙手推進分量 + 球棒繞握把 3D 旋轉切線速度 (omega * R)
-    const tipKmh = (vHandMsSafe * 0.72 + (omegaRad * L_real)) * 3.6;
-    const sweetKmh = (vHandMsSafe * 0.72 + (omegaRad * R_sweet)) * 3.6;
+    // 3. 總物理線速度 = 雙手推進分量 + 球棒旋轉切線速度
+    const tipKmh = (vHandMsSafe * 0.70 + (omegaRad * L_eff)) * 3.6;
+    const sweetKmh = (vHandMsSafe * 0.70 + (omegaRad * R_sweet)) * 3.6;
 
     // 4. 揮棒仰角 Attack Angle
     const dx = t2.x - t1.x;
@@ -628,7 +626,7 @@ function recalculateAllMarkedPairs() {
 
   if (computedIntervals.length > 0) {
     document.getElementById('saveBtn').disabled = false;
-    document.getElementById('statusBadge').textContent = `✅ 已完成 3D 定長空間角度反演計算（共 ${computedIntervals.length} 段）`;
+    document.getElementById('statusBadge').textContent = `✅ 已計算 ${computedIntervals.length} 段數據（有效半徑 ${batInches - gripOffset} 吋）`;
   }
 }
 
@@ -787,7 +785,7 @@ function enableButtons() {
   document.getElementById('clearMarksBtn').disabled = false;
 }
 
-// AI 掃描「雙肩最快速轉動」的連續兩幀
+// AI 掃描「雙肩最快速轉動」兩幀
 let poseDetector = null;
 async function initPose() {
   if (poseDetector) return poseDetector;
@@ -895,7 +893,7 @@ function getFallbackWristPos(idx) {
 }
 
 // ==========================================
-// 繪製單幀：動態依當前影格決定要顯示哪一段的揮棒速度與仰角（移除「區間一/二」字眼）
+// 繪製單幀：首尾未標記影格不顯示數據，且防止 GIF 標題文字被右邊界裁切
 // ==========================================
 function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = true, watermarkData = null) {
   if (!frames[idx]) return;
@@ -908,7 +906,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
   if (useTransform) { targetCtx.translate(viewTransform.offsetX, viewTransform.offsetY); targetCtx.scale(viewTransform.scale, viewTransform.scale); }
   const invScale = useTransform ? (1 / viewTransform.scale) : 1;
 
-  // 網格線
   targetCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)'; targetCtx.lineWidth = 1 * invScale;
   for (let gx = 0; gx <= CANVAS_W; gx += 40) { targetCtx.beginPath(); targetCtx.moveTo(gx, 0); targetCtx.lineTo(gx, CANVAS_H); targetCtx.stroke(); }
   for (let gy = 0; gy <= CANVAS_H; gy += 40) { targetCtx.beginPath(); targetCtx.moveTo(0, gy); targetCtx.lineTo(CANVAS_W, gy); targetCtx.stroke(); }
@@ -917,7 +914,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
   targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)'; targetCtx.lineWidth = 1.5 * invScale;
   targetCtx.strokeRect(videoRect.x, videoRect.y, videoRect.w, videoRect.h);
 
-  // 人體骨架
   const lm = frames[idx].pose;
   if (lm) {
     const pt = (i) => ({ x: videoRect.x + lm[i].x * videoRect.w, y: videoRect.y + lm[i].y * videoRect.h });
@@ -930,7 +926,6 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.moveTo(rSh.x, rSh.y); targetCtx.lineTo(rEl.x, rEl.y); targetCtx.lineTo(rWr.x, rWr.y); targetCtx.stroke();
   }
 
-  // 全段軌跡線
   const allMarkedTips = [];
   frames.forEach((f) => { if (f.userKnob && f.userTip) allMarkedTips.push(f.userTip); });
   if (allMarkedTips.length >= 2) {
@@ -939,19 +934,20 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.stroke(); targetCtx.setLineDash([]);
   }
 
-  // 前一幀半透明球棒
   if (idx > 0 && frames[idx - 1].userKnob && frames[idx - 1].userTip) {
     const kPrev = frames[idx - 1].userKnob, tPrev = frames[idx - 1].userTip;
     targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)'; targetCtx.lineWidth = 2.5 * invScale;
     targetCtx.beginPath(); targetCtx.moveTo(kPrev.x, kPrev.y); targetCtx.lineTo(tPrev.x, tPrev.y); targetCtx.stroke();
   }
 
-  // 當前幀標記點與球棒線
   const activeKnob = frames[idx].userKnob;
+  const batInches = parseFloat(document.getElementById('batInch').value) || 34;
+  const gripOffset = parseFloat(document.getElementById('gripOffsetInch').value) || 4;
+  const effInches = Math.max(18, batInches - gripOffset);
+
   if (activeKnob) {
     if (useTransform) {
-      const batInches = parseFloat(document.getElementById('batInch').value) || 34;
-      const batRadiusPx = (batInches * 0.0254) / meterPerPx;
+      const batRadiusPx = (effInches * 0.0254) / meterPerPx;
       targetCtx.strokeStyle = 'rgba(250, 204, 21, 0.45)'; targetCtx.lineWidth = 1.5 * invScale; targetCtx.setLineDash([6, 6]);
       targetCtx.beginPath(); targetCtx.arc(activeKnob.x, activeKnob.y, batRadiusPx, 0, Math.PI * 2); targetCtx.stroke(); targetCtx.setLineDash([]);
     }
@@ -961,11 +957,10 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
 
   if (activeKnob && frames[idx].userTip) {
     const tCur = frames[idx].userTip;
-    const batInches = parseFloat(document.getElementById('batInch').value) || 34;
     targetCtx.strokeStyle = '#facc15'; targetCtx.lineWidth = 4 * invScale;
     targetCtx.beginPath(); targetCtx.moveTo(activeKnob.x, activeKnob.y); targetCtx.lineTo(tCur.x, tCur.y); targetCtx.stroke();
 
-    const sweetRatio = Math.max(0.5, (batInches - 6) / batInches);
+    const sweetRatio = Math.max(0.5, (effInches - 6) / effInches);
     targetCtx.fillStyle = '#38bdf8';
     targetCtx.beginPath(); targetCtx.arc(activeKnob.x + (tCur.x - activeKnob.x) * sweetRatio, activeKnob.y + (tCur.y - activeKnob.y) * sweetRatio, 5 * invScale, 0, Math.PI * 2); targetCtx.fill();
     targetCtx.fillStyle = '#22c55e';
@@ -973,26 +968,30 @@ function drawFrameToContext(targetCtx, targetW, targetH, idx, useTransform = tru
     targetCtx.strokeStyle = '#fff'; targetCtx.lineWidth = 2 * invScale; targetCtx.stroke();
   }
 
-  // GIF 動態即時數據標題列（無「區間一/二」字眼，播放到哪段動作就顯示該段數據！）
+  // GIF 動態即時數據標題列：首尾未標記區間完全不顯示數據，且縮小字級防止右邊被裁切
   if (watermarkData && watermarkData.intervals.length > 0) {
     const ivs = watermarkData.intervals;
-    // 自動判斷當前影格 idx 屬於哪一段動作
-    let activeIv = ivs[0];
+    let activeIv = null;
     for (let k = 0; k < ivs.length; k++) {
-      if (idx >= ivs[k].idx1) activeIv = ivs[k];
+      // 嚴格判斷：只有當前影格落在 [idx1, idx2] 區間內時才顯示對應數據
+      if (idx >= ivs[k].idx1 && idx <= ivs[k].idx2) {
+        activeIv = ivs[k];
+      }
     }
 
-    targetCtx.fillStyle = 'rgba(9, 13, 22, 0.88)';
-    targetCtx.fillRect(0, 0, CANVAS_W, 46);
+    targetCtx.fillStyle = 'rgba(9, 13, 22, 0.90)';
+    targetCtx.fillRect(0, 0, CANVAS_W, 44);
 
     targetCtx.fillStyle = '#38bdf8';
-    targetCtx.font = 'bold 19px sans-serif';
-    targetCtx.fillText(`⚾ ${watermarkData.label}`, 16, 30);
+    targetCtx.font = 'bold 17px sans-serif';
+    targetCtx.fillText(`⚾ ${watermarkData.label}`, 12, 28);
 
-    targetCtx.fillStyle = '#facc15';
-    targetCtx.font = 'bold 19px sans-serif';
-    const text = `甜區 ${activeIv.sweetKmh} km/h (${activeIv.sweetMph} mph)  |  棒頭 ${activeIv.tipKmh} km/h  |  仰角 ${activeIv.attack}°`;
-    targetCtx.fillText(text, 200, 30);
+    if (activeIv) {
+      targetCtx.fillStyle = '#facc15';
+      targetCtx.font = 'bold 16px sans-serif';
+      const text = `甜區 ${activeIv.sweetKmh} km/h (${activeIv.sweetMph} mph) | 棒頭 ${activeIv.tipKmh} | 仰角 ${activeIv.attack}°`;
+      targetCtx.fillText(text, 175, 28);
+    }
   }
 
   targetCtx.restore();
@@ -1074,7 +1073,7 @@ document.getElementById('saveBtn').addEventListener('click', () => {
   if (computedIntervals.length === 0) return;
   const lbl = document.getElementById('batLabel').value || '未命名球棒';
   const btn = document.getElementById('saveBtn');
-  btn.disabled = true; btn.textContent = '⏳ 正在合成動態顯示數據之 GIF 動圖...';
+  btn.disabled = true; btn.textContent = '⏳ 正在合成精準 GIF 動圖...';
 
   setTimeout(() => {
     const markedSet = new Set();
@@ -1092,14 +1091,15 @@ document.getElementById('saveBtn').addEventListener('click', () => {
     const peakIv = intervalsCopy.find(iv => iv.isPeak) || intervalsCopy[0];
 
     records.push({
-      label: lbl, batInch: document.getElementById('batInch').value, slowMo: document.getElementById('slowMoFactor').value,
-      intervals: intervalsCopy, peakSweetKmh: parseFloat(peakIv.sweetKmh), human: { ...humanMetrics },
+      label: lbl, batInch: document.getElementById('batInch').value, gripOffset: document.getElementById('gripOffsetInch').value,
+      slowMo: document.getElementById('slowMoFactor').value, intervals: intervalsCopy,
+      peakSweetKmh: parseFloat(peakIv.sweetKmh), human: { ...humanMetrics },
       gifUrl, gifBlob, id: Date.now()
     });
 
     renderTable();
-    btn.disabled = false; btn.textContent = '＋ 儲存數據並合成動態顯示動圖 (GIF)';
-    document.getElementById('statusBadge').textContent = `🎉 已儲存「${lbl}」並生成動態切換數據 GIF！`;
+    btn.disabled = false; btn.textContent = '＋ 儲存數據並合成精準動圖 (GIF)';
+    document.getElementById('statusBadge').textContent = `🎉 已儲存「${lbl}」並生成精準 GIF！`;
   }, 50);
 });
 
@@ -1152,16 +1152,16 @@ window.delRec = id => { records = records.filter(r => r.id !== id); renderTable(
 document.getElementById('csvBtn').addEventListener('click', () => {
   if (!records.length) return alert('尚無紀錄可匯出');
   const basePeak = records[0].peakSweetKmh;
-  let csv = '\uFEFF實驗組別,球棒代號,球棒長度(吋),拍攝倍率,動作段落,時間差(ms),3D實轉角度(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
+  let csv = '\uFEFF實驗組別,球棒代號,球棒總長(吋),握距偏移(吋),拍攝倍率,動作段落,時間差(ms),3D實轉角度(度),甜區速度(km/h),甜區速度(mph),棒頭速度(km/h),棒頭速度(mph),擊球仰角(度),手腕推進速度(km/h),雙肩最大轉速(度/秒),雙髖最大轉速(度/秒),與基準組最高甜區速差(km/h)\n';
   records.forEach((r, idx) => {
     const diff = idx === 0 ? '0.0 (基準)' : (r.peakSweetKmh - basePeak).toFixed(1);
     r.intervals.forEach(iv => {
-      csv += `${idx + 1},${r.label},${r.batInch},${r.slowMo}x,${iv.pairNum},${iv.dtMs},${iv.trueDeg},${iv.sweetKmh},${iv.sweetMph},${iv.tipKmh},${iv.tipMph},${iv.attack},${iv.handSpeedKmh},${r.human.shoulderVel},${r.human.hipVel},${diff}\n`;
+      csv += `${idx + 1},${r.label},${r.batInch},${r.gripOffset},${r.slowMo}x,${iv.pairNum},${iv.dtMs},${iv.trueDeg},${iv.sweetKmh},${iv.sweetMph},${iv.tipKmh},${iv.tipMph},${iv.attack},${iv.handSpeedKmh},${r.human.shoulderVel},${r.human.hipVel},${diff}\n`;
     });
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒3D定長反演實驗報表_V16_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘揮棒3D定長反演實驗報表_V17_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
