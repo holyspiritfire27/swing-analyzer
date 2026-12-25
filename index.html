@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>慢壘揮棒正側面力學分析儀 V19 (Statcast 定義校準版)</title>
+<title>慢壘揮棒正側面力學分析儀 V20 (60fps 高速錄製版)</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
 <style>
   :root {
@@ -118,14 +118,14 @@
 <body oncontextmenu="return false;">
 
 <header>
-  <h1>⚾ 慢壘揮棒正側面力學分析儀 V19</h1>
-  <span class="pill" id="modeBadge">Statcast 定義校準版</span>
+  <h1>⚾ 慢壘揮棒正側面力學分析儀 V20</h1>
+  <span class="pill" id="modeBadge">60fps 高速錄製版</span>
 </header>
 
 <div class="card">
   <div class="viewport-box">
     <canvas id="viewCanvas" width="720" height="540"></canvas>
-    <div class="overlay-badge" id="statusBadge">請匯入正側面慢動作影片，或開啟鏡頭錄影</div>
+    <div class="overlay-badge" id="statusBadge">請匯入慢動作影片，或開啟 60fps 鏡頭即拍</div>
     <div class="countdown-overlay" id="countdownBox">3</div>
   </div>
 
@@ -142,11 +142,11 @@
       📁 匯入 240fps 慢動作影片
       <input type="file" id="fileInput" accept="video/*">
     </div>
-    <button class="btn-primary" id="startCamBtn">📷 開啟鏡頭即拍</button>
+    <button class="btn-primary" id="startCamBtn">📷 開啟 60fps 鏡頭</button>
   </div>
 
   <div id="camControls" style="display:none; margin-top:8px;">
-    <button class="btn-danger" id="recordBtn" style="width:100%;">⏺ 倒數 3 秒自動錄影 (4秒)</button>
+    <button class="btn-danger" id="recordBtn" style="width:100%;">⏺ 倒數 3 秒 60fps 高速錄影 (4秒)</button>
   </div>
 
   <!-- 2. AI 定位改為「手腕最快移動的後 1 幀」 -->
@@ -169,7 +169,7 @@
 
   <!-- 已標記的影格標籤列 -->
   <div class="marked-tags" id="markedTagsBox">
-    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已對齊 Statcast 甜區速度定義</span>
+    <span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），60fps 下單幀約 16.7ms</span>
   </div>
 
   <!-- 數據區 A：各段揮棒數據 -->
@@ -232,7 +232,7 @@
       <select id="slowMoFactor">
         <option value="8" selected>240fps 慢動作匯出 (8倍慢放)</option>
         <option value="4">120fps 慢動作匯出 (4倍慢放)</option>
-        <option value="1">一般錄影 / 即時鏡頭 (1倍)</option>
+        <option value="1">即時鏡頭 60fps / 一般錄影 (1倍)</option>
       </select>
     </div>
     <div>
@@ -244,10 +244,9 @@
     </div>
   </div>
   <div class="hint">
-    🎯 <b>V19 三項核心修正：</b><br>
-    1. <b>定位改為手腕最快移動的「後 1 幀」</b>：直接落在鞭打加速爆發點。<br>
-    2. <b>投影係數由 0.36 校準至 0.58</b>：修正 V18 雙重打折導致數據偏慢（59 km/h）的問題，還原符合 Statcast 甜區定義的真實區間。<br>
-    3. <b>連續區間平滑融合</b>：自動拉近同一揮棒前後兩段的計算離散度，提升測試信度。
+    ⚡ <b>V20 60fps 高速錄製提示：</b><br>
+    • 程式已鎖定 `640×480 @ 60fps` 並改用硬體幀同步（`requestVideoFrameCallback`）擷取畫面，單幀時間差（`dt`）將縮短至約 <b>16.7 ms</b>（約 240 幀 / 4秒），大幅減少高速揮棒時的殘影模糊。<br>
+    • <b>光線建議</b>：室內拍攝時請盡量開啟全部電燈，光線充足時手機感光元件才會維持高快門速度並穩定輸出 60fps（若光線過暗，手機系統可能會自動降回 30fps）。
   </div>
 </div>
 
@@ -498,7 +497,7 @@ function updateMarkedTagsUI() {
   });
 
   if (tags.length === 0) {
-    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），已對齊 Statcast 甜區速度定義</span>';
+    box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">標記 2–3 個連續幀（先點握把 ➔ 再點棒頭），60fps 下單幀約 16.7ms</span>';
     return;
   }
   box.innerHTML = '<span style="font-size:0.74rem; color:var(--muted);">已標記點(點可跳轉)：</span>' + tags.join('');
@@ -520,7 +519,7 @@ function onFrameChanged(idx) {
 }
 
 // ==========================================
-// V19 計算核心：Statcast 定義校準 (0.58) + 連續區間角速度平滑
+// V20 計算核心：支援 60fps (16.7ms) 高採樣率時間差
 // ==========================================
 function recalculateAllMarkedPairs() {
   const completeIndices = [];
@@ -545,7 +544,6 @@ function recalculateAllMarkedPairs() {
 
   const slowMoFactor = sourceType === 'camera' ? 1 : (parseFloat(document.getElementById('slowMoFactor').value) || 8);
   const dir = document.getElementById('swingDir').value;
-  // 校準後正側面水平斜平面有效轉角還原係數 (0.58)
   const SIDE_VIEW_FACTOR = 0.58;
 
   const rawList = [];
@@ -553,12 +551,13 @@ function recalculateAllMarkedPairs() {
   for (let i = 1; i < completeIndices.length; i++) {
     const idx1 = completeIndices[i - 1];
     const idx2 = completeIndices[i];
-    if (idx2 - idx1 > 4) continue;
+    if (idx2 - idx1 > 5) continue;
 
     const rawDt = Math.abs(frames[idx2].videoTimeMs - frames[idx1].videoTimeMs) / 1000;
     let dt = rawDt / slowMoFactor;
     if (dt <= 0) continue;
-    if (sourceType === 'camera' && dt < 0.025) dt = 0.025;
+    // 針對 60fps 調整合理時間差下限保護 (13ms)
+    if (sourceType === 'camera' && dt < 0.013) dt = 0.013;
 
     const k1 = frames[idx1].userKnob, t1 = frames[idx1].userTip;
     const k2 = frames[idx2].userKnob, t2 = frames[idx2].userTip;
@@ -587,7 +586,6 @@ function recalculateAllMarkedPairs() {
     });
   }
 
-  // 連續平滑融合：若有多個相鄰區間，以 65% 當段 + 35% 整體平均角速度抑制單幀手抖誤差
   const avgOmega = rawList.length > 0 ? (rawList.reduce((acc, r) => acc + r.omegaRad, 0) / rawList.length) : 0;
   let peakSweet = 0;
 
@@ -677,7 +675,9 @@ function renderIntervalsUI() {
   `).join('');
 }
 
-// 影片匯入與鏡頭擷取
+// ==========================================
+// 影片匯入與 60fps 硬體幀同步鏡頭擷取
+// ==========================================
 document.getElementById('fileInput').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -693,7 +693,7 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
     viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
     document.getElementById('modeBadge').textContent = '解碼中...';
 
-    const stepSec = 1 / 30;
+    const stepSec = 1 / 60; // 匯入影片亦支援 1/60 秒細緻切片
     const dur = fileVideo.duration;
     const total = Math.floor(dur / stepSec);
 
@@ -706,7 +706,7 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
             imgData: offCtx.getImageData(0, 0, videoRect.w, videoRect.h),
             videoTimeMs: t * 1000, pose: null, userKnob: null, userTip: null
           });
-          document.getElementById('statusBadge').textContent = `載入影格... ${Math.round((i / total) * 100)}%`;
+          if (i % 5 === 0) document.getElementById('statusBadge').textContent = `載入影格... ${Math.round((i / total) * 100)}%`;
           res();
         };
         fileVideo.currentTime = t;
@@ -725,35 +725,91 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
 document.getElementById('startCamBtn').addEventListener('click', async () => {
   try {
     if (stream) stream.getTracks().forEach(t => t.stop());
+    // 鎖定 640x480 解析度以確保手機瀏覽器頻寬能穩定跑滿 60fps
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 120, min: 60 } },
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 640, max: 854 },
+        height: { ideal: 480, max: 480 },
+        frameRate: { ideal: 60, min: 50 }
+      },
       audio: false
     });
-    camVideo.srcObject = stream; await camVideo.play();
+
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack && videoTrack.applyConstraints) {
+      try {
+        await videoTrack.applyConstraints({ frameRate: { ideal: 60, min: 50 } });
+      } catch (e) {}
+    }
+
+    const settings = videoTrack ? videoTrack.getSettings() : {};
+    const actualFps = settings.frameRate ? Math.round(settings.frameRate) : 60;
+
+    camVideo.srcObject = stream;
+    await camVideo.play();
     setupVideoPlacement(camVideo.videoWidth, camVideo.videoHeight);
+
     mode = 'camera'; sourceType = 'camera'; viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
     document.getElementById('slowMoFactor').value = '1';
     document.getElementById('camControls').style.display = 'block';
-    document.getElementById('modeBadge').textContent = '正側面鏡頭 (1x)';
-    document.getElementById('statusBadge').textContent = '架好打擊區正側面手機後，按「倒數 3 秒自動錄影」空揮';
-    requestAnimationFrame(camLoop);
+    document.getElementById('modeBadge').textContent = `鏡頭就緒 (${actualFps}fps)`;
+    document.getElementById('statusBadge').textContent = `已開啟 ${actualFps}fps 高速鏡頭（請確保室內光線充足），按紅色按鈕開始錄影`;
+    startFrameCaptureLoop();
   } catch (err) { alert('無法開啟相機：' + err.message); }
 });
 
-function camLoop() {
-  if (mode !== 'camera' && mode !== 'recording') return;
-  offCtx.drawImage(camVideo, 0, 0, videoRect.w, videoRect.h);
-  ctx.fillStyle = '#05080f'; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-  ctx.drawImage(offCanvas, videoRect.x, videoRect.y);
-  if (mode === 'recording') {
-    frames.push({ imgData: offCtx.getImageData(0, 0, videoRect.w, videoRect.h), videoTimeMs: performance.now(), pose: null, userKnob: null, userTip: null });
+// 使用硬體幀同步 requestVideoFrameCallback，精準以 1/60 秒擷取每一幀
+function startFrameCaptureLoop() {
+  let lastPreviewDraw = 0;
+
+  const onVideoFrame = (now, metadata) => {
+    if (mode !== 'camera' && mode !== 'recording') return;
+
+    const frameTimestampMs = metadata && metadata.expectedDisplayTime ? metadata.expectedDisplayTime : performance.now();
+
+    if (mode === 'recording') {
+      offCtx.drawImage(camVideo, 0, 0, videoRect.w, videoRect.h);
+      frames.push({
+        imgData: offCtx.getImageData(0, 0, videoRect.w, videoRect.h),
+        videoTimeMs: frameTimestampMs,
+        pose: null,
+        userKnob: null,
+        userTip: null
+      });
+      // 錄影時主預覽每 3 幀更新一次畫面即可，全力保留 CPU 給 60fps 寫入
+      if (frames.length % 3 === 0) {
+        ctx.fillStyle = '#05080f'; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.drawImage(offCanvas, videoRect.x, videoRect.y);
+      }
+    } else {
+      // 待機預覽模式
+      if (now - lastPreviewDraw > 25) {
+        offCtx.drawImage(camVideo, 0, 0, videoRect.w, videoRect.h);
+        ctx.fillStyle = '#05080f'; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx.drawImage(offCanvas, videoRect.x, videoRect.y);
+        lastPreviewDraw = now;
+      }
+    }
+
+    if ('requestVideoFrameCallback' in camVideo) {
+      camVideo.requestVideoFrameCallback(onVideoFrame);
+    } else {
+      requestAnimationFrame((t) => onVideoFrame(t, null));
+    }
+  };
+
+  if ('requestVideoFrameCallback' in camVideo) {
+    camVideo.requestVideoFrameCallback(onVideoFrame);
+  } else {
+    requestAnimationFrame((t) => onVideoFrame(t, null));
   }
-  requestAnimationFrame(camLoop);
 }
 
 document.getElementById('recordBtn').addEventListener('click', () => {
   if (!stream) return;
-  mode = 'camera'; requestAnimationFrame(camLoop);
+  if (mode !== 'camera') { mode = 'camera'; startFrameCaptureLoop(); }
+
   const cd = document.getElementById('countdownBox'); cd.style.display = 'flex';
   let s = 3; cd.textContent = s; beep(660, 120);
   const timer = setInterval(() => {
@@ -761,17 +817,23 @@ document.getElementById('recordBtn').addEventListener('click', () => {
     if (s > 0) { cd.textContent = s; beep(660, 120); }
     else {
       clearInterval(timer); cd.style.display = 'none'; beep(1046, 300);
-      frames = []; computedIntervals = []; renderIntervalsUI(); mode = 'recording';
-      document.getElementById('modeBadge').textContent = '🔴 錄影中...';
+      frames = []; computedIntervals = []; renderIntervalsUI();
+      const recStartTime = performance.now();
+      mode = 'recording';
+      document.getElementById('modeBadge').textContent = '🔴 60fps 錄影中...';
       document.getElementById('recordBtn').disabled = true;
+
       setTimeout(() => {
         mode = 'playback'; beep(523, 250);
         document.getElementById('recordBtn').disabled = false;
+        const elapsedSec = Math.max(0.1, (performance.now() - recStartTime) / 1000);
+        const measuredFps = Math.round(frames.length / elapsedSec);
+
         const slider = document.getElementById('frameSlider');
         slider.max = frames.length - 1; slider.value = Math.floor(frames.length / 2);
-        document.getElementById('modeBadge').textContent = `錄製完成 (${frames.length}幀)`;
+        document.getElementById('modeBadge').textContent = `錄製完成 (${frames.length}幀 / ${measuredFps}fps)`;
         enableButtons(); updateMarkedTagsUI(); onFrameChanged(parseInt(slider.value));
-        document.getElementById('statusBadge').textContent = '請按紫色按鈕「1. AI 定位手腕最快移動後 1 幀」自動定位！';
+        document.getElementById('statusBadge').textContent = `✅ 錄製完成（實測 ${measuredFps} fps）！請按紫色按鈕自動定位揮擊點`;
       }, 4000);
     }
   }, 1000);
@@ -805,12 +867,15 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
     const scanStart = Math.floor(frames.length * 0.1);
     const scanEnd = Math.min(frames.length - 1, Math.ceil(frames.length * 0.9));
 
-    for (let i = scanStart; i <= scanEnd; i++) {
+    // 若總幀數多（例如 60fps 約 240 幀），先每 2 幀快速初篩再細算以加快速度
+    const step = frames.length > 160 ? 2 : 1;
+
+    for (let i = scanStart; i <= scanEnd; i += step) {
       offCtx.putImageData(frames[i].imgData, 0, 0);
       await new Promise(res => {
         detector.onResults((results) => {
           if (results.poseLandmarks) frames[i].pose = results.poseLandmarks;
-          if (i % 3 === 0 || i === scanEnd) {
+          if (i % 6 === 0 || i >= scanEnd - step) {
             document.getElementById('statusBadge').textContent = `🏃 AI 掃描手腕速度中... ${Math.round(((i - scanStart) / Math.max(1, scanEnd - scanStart)) * 100)}%`;
           }
           res();
@@ -840,13 +905,13 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
     let maxWristMoveScore = 0, fastestWristFrameIdx = Math.floor((scanStart + scanEnd) / 2);
     let maxWristKmh = 0, maxShOmega = 0, maxHipOmega = 0;
 
-    for (let i = scanStart + 1; i <= scanEnd; i++) {
-      const p = frames[i - 1].pose, c = frames[i].pose;
+    for (let i = scanStart + step; i <= scanEnd; i += step) {
+      const p = frames[i - step].pose, c = frames[i].pose;
       if (!p || !c) continue;
-      const dt = ((frames[i].videoTimeMs - frames[i - 1].videoTimeMs) / 1000) / slowMoFactor;
+      const dt = ((frames[i].videoTimeMs - frames[i - step].videoTimeMs) / 1000) / slowMoFactor;
       if (dt <= 0) continue;
 
-      const pw = getFallbackWristPos(i - 1), cw = getFallbackWristPos(i);
+      const pw = getFallbackWristPos(i - step), cw = getFallbackWristPos(i);
       const wristDispPx = Math.hypot(cw.x - pw.x, cw.y - pw.y);
       const wSp = ((wristDispPx * meterPerPx * 1.45) / dt) * 3.6;
 
@@ -873,12 +938,28 @@ document.getElementById('aiPoseBtn').addEventListener('click', async () => {
       if (hOm > maxHipOmega && hOm < 900) maxHipOmega = hOm;
     }
 
+    // 針對峰值周邊 ±6 幀補齊逐幀骨架，讓逐幀標記更精準
+    const fineStart = Math.max(0, fastestWristFrameIdx - 6);
+    const fineEnd = Math.min(frames.length - 1, fastestWristFrameIdx + 6);
+    for (let i = fineStart; i <= fineEnd; i++) {
+      if (!frames[i].pose) {
+        offCtx.putImageData(frames[i].imgData, 0, 0);
+        await new Promise(res => {
+          detector.onResults((results) => {
+            if (results.poseLandmarks) frames[i].pose = results.poseLandmarks;
+            res();
+          });
+          detector.send({ image: offCanvas });
+        });
+      }
+    }
+
     humanMetrics = { wristSpeed: maxWristKmh.toFixed(1), shoulderVel: Math.round(maxShOmega), hipVel: Math.round(maxHipOmega) };
     document.getElementById('outWristSpeed').textContent = humanMetrics.wristSpeed;
     document.getElementById('outShoulderVel').textContent = humanMetrics.shoulderVel;
     document.getElementById('outHipVel').textContent = humanMetrics.hipVel;
 
-    // 依需求跳轉至「手腕最快移動」的後 1 幀 (fastestWristFrameIdx + 1)
+    // 跳轉至「手腕最快移動」的後 1 幀
     const startTarget = Math.min(frames.length - 1, fastestWristFrameIdx + 1);
     document.getElementById('frameSlider').value = startTarget;
     onFrameChanged(startTarget);
@@ -1158,7 +1239,7 @@ document.getElementById('csvBtn').addEventListener('click', () => {
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `慢壘揮棒正側面實驗報表_V19_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `慢壘揮棒正側面實驗報表_V20_60fps_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 });
 </script>
